@@ -1,0 +1,38 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isDispatcherOrOps() {
+      return isAuthenticated() && (
+        request.auth.token.role in ['dispatcher', 'operations_manager', 'administrator', 'super_administrator']
+      );
+    }
+
+    // 1. Driver Documents Vault
+    match /driver_documents/{driverId}/{fileName} {
+      allow read: if isAuthenticated() && (request.auth.uid == driverId || isDispatcherOrOps());
+      allow write: if isAuthenticated() && request.auth.uid == driverId
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*|application/pdf');
+    }
+
+    // 2. Proof of Delivery (POD) Photos & Signatures
+    match /proof_of_delivery/{orderId}/{fileName} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated()
+                   && request.resource.size < 5 * 1024 * 1024
+                   && request.resource.contentType.matches('image/.*');
+    }
+
+    // 3. Incident Evidence
+    match /incident_evidence/{incidentId}/{fileName} {
+      allow read: if isDispatcherOrOps();
+      allow write: if isAuthenticated()
+                   && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}

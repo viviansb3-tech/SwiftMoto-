@@ -1,0 +1,192 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===================================================================
+    // HELPER FUNCTIONS (RBAC & Custom Claims)
+    // ===================================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isUser(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function getUserRole() {
+      return request.auth.token.role;
+    }
+
+    function hasRole(role) {
+      return isAuthenticated() && request.auth.token.role == role;
+    }
+
+    function isSuperAdmin() {
+      return hasRole('super_administrator');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || hasRole('administrator');
+    }
+
+    function isDispatcherOrOps() {
+      return isAdmin() || hasRole('dispatcher') || hasRole('operations_manager');
+    }
+
+    function isDriver() {
+      return hasRole('driver');
+    }
+
+    // ===================================================================
+    // 1. PROFILES COLLECTION
+    // ===================================================================
+    match /profiles/{userId} {
+      allow read: if isUser(userId) || isDispatcherOrOps();
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      allow update: if isUser(userId) || isAdmin();
+      allow delete: if isSuperAdmin();
+    }
+
+    // ===================================================================
+    // 2. USER ROLES (SuperAdmin Controlled)
+    // ===================================================================
+    match /user_roles/{userId} {
+      allow read: if isUser(userId) || isAdmin();
+      allow write: if isSuperAdmin();
+    }
+
+    // ===================================================================
+    // 3. ORGANISATIONS & MEMBERS
+    // ===================================================================
+    match /organisations/{orgId} {
+      allow read: if isAuthenticated() && (
+        resource.data.members[request.auth.uid] != null || isDispatcherOrOps()
+      );
+      allow create: if isAuthenticated();
+      allow update: if isAuthenticated() && (
+        resource.data.members[request.auth.uid].role == 'business_manager' || isAdmin()
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // ===================================================================
+    // 4. SERVICE ZONES & PRICING
+    // ===================================================================
+    match /service_zones/{zoneId} {
+      allow read: if true; // Publicly readable for fare calculation
+      allow write: if isAdmin();
+    }
+
+    match /delivery_quotes/{quoteId} {
+      allow read: if true;
+      allow create: if true;
+    }
+
+    // ===================================================================
+    // 5. ORDERS (Strict Field Protection)
+    // ===================================================================
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.currentDriverId == request.auth.uid ||
+        (resource.data.organisationId != null && resource.data.orgMembers[request.auth.uid] != null) ||
+        isDispatcherOrOps()
+      );
+
+      // Customer can create initial order in 'draft' or 'quoted' state
+      allow create: if isAuthenticated() && (
+        request.resource.data.customerId == request.auth.uid &&
+        request.resource.data.status in ['draft', 'quoted', 'payment_pending']
+      );
+
+      // Updates restricted to assigned driver state progression or dispatchers
+      allow update: if isAuthenticated() && (
+        isDispatcherOrOps() ||
+        (resource.data.currentDriverId == request.auth.uid &&
+         request.resource.data.status in ['en_route_to_pickup', 'collected', 'in_transit', 'delivered'])
+      );
+
+      allow delete: if isSuperAdmin();
+    }
+
+    // ===================================================================
+    // 6. DRIVERS & TELEMETRY
+    // ===================================================================
+    match /drivers/{driverId} {
+      allow read: if isUser(driverId) || isDispatcherOrOps();
+      allow create: if isAuthenticated() && request.auth.uid == driverId;
+      allow update: if isUser(driverId) || isDispatcherOrOps();
+    }
+
+    match /driver_availability/{driverId} {
+      allow read: if isUser(driverId) || isDispatcherOrOps();
+      allow write: if isUser(driverId) || isDispatcherOrOps();
+    }
+
+    match /driver_location_events/{eventId} {
+      // Driver can only record their own GPS pings
+      allow create: if isDriver() && request.resource.data.driverId == request.auth.uid;
+      allow read: if isDispatcherOrOps() || (
+        isAuthenticated() && resource.data.activeCustomerIds[request.auth.uid] != null
+      );
+    }
+
+    // ===================================================================
+    // 7. DRIVER DOCUMENTS (Private Storage References)
+    // ===================================================================
+    match /driver_documents/{docId} {
+      allow read: if isAuthenticated() && (
+        resource.data.driverId == request.auth.uid || isDispatcherOrOps()
+      );
+      allow create: if isDriver() && request.resource.data.driverId == request.auth.uid;
+      allow update: if isDispatcherOrOps();
+    }
+
+    // ===================================================================
+    // 8. PROOF OF DELIVERY (POD)
+    // ===================================================================
+    match /proof_of_delivery/{podId} {
+      allow read: if isAuthenticated() && (
+        resource.data.customerId == request.auth.uid ||
+        resource.data.driverId == request.auth.uid ||
+        isDispatcherOrOps()
+      );
+      allow create: if isAuthenticated() && (
+        request.resource.data.driverId == request.auth.uid || isDispatcherOrOps()
+      );
+    }
+
+    // ===================================================================
+    // 9. REVIEWS & SUPPORT TICKETS
+    // ===================================================================
+    match /customer_reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && request.resource.data.customerId == request.auth.uid;
+    }
+
+    match /support_tickets/{ticketId} {
+      allow read: if isAuthenticated() && (
+        resource.data.userId == request.auth.uid || isDispatcherOrOps()
+      );
+      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update: if isDispatcherOrOps() || isUser(resource.data.userId);
+    }
+
+    // ===================================================================
+    // 10. IMMUTABLE AUDIT LOGS (Admin Read-Only, No Client Updates)
+    // ===================================================================
+    match /audit_logs/{logId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated(); // Server or system context
+      allow update, delete: if false; // IMMUTABLE
+    }
+
+    // ===================================================================
+    // 11. POPIA PRIVACY CONSENTS
+    // ===================================================================
+    match /privacy_consents/{consentId} {
+      allow read, create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

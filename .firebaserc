@@ -1,0 +1,6 @@
+{
+  "projects": {
+    "default": "swiftmoto-express-staging",
+    "staging": "swiftmoto-express-staging"
+  }
+}

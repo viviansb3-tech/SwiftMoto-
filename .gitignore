@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+dist-tests/
+
+# Environment variables (keep template)
+.env
+.env.*
+!.env.example
+
+# Firebase local cache & debug logs
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*.log
+
+# Archives & macOS artifacts
+*.zip
+__MACOSX/
+.DS_Store

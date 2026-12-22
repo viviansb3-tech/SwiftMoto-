@@ -260,6 +260,10 @@
   background-color: #011d1c !important;
 }
 
+.leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(92%) saturate(65%);
+}
+
 .custom-suburb-pin,
 .custom-driver-pin,
 .custom-pickup-pin,
@@ -267,4 +271,94 @@
 .custom-live-rider {
   background: transparent !important;
   border: none !important;
+}
+
+/* Smooth Slide-In Pop-ups & Live Driver Beacon */
+@keyframes swiftSlideInRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(28px, 0, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes swiftSlideUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes swiftFadeScale {
+  0% {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes swiftPulseBeacon {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+
+.swift-slide-in-right {
+  animation: swiftSlideInRight 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swift-slide-up {
+  animation: swiftSlideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swift-fade-scale {
+  animation: swiftFadeScale 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.swift-beacon-ring {
+  animation: swiftPulseBeacon 1.9s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+.swift-page-enter {
+  animation: swiftSlideUp 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swift-slide-in-right,
+  .swift-slide-up,
+  .swift-fade-scale,
+  .swift-beacon-ring,
+  .swift-page-enter {
+    animation: none !important;
+  }
+}
+
+/* Apple UI/UX Accessibility & Touch Target Invariants */
+:focus-visible {
+  outline: 2px solid #cbfffc;
+  outline-offset: 2px;
+}
+
+.btn-aurora,
+.btn-kelp {
+  min-height: 44px;
 }

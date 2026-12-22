@@ -28,16 +28,16 @@ export const Footer: React.FC = () => {
                 <span className="font-matter font-medium text-sm tracking-tight text-[#cbfffc]">SM</span>
               </div>
               <span className="font-matter font-medium text-xl tracking-[-0.04em] text-[#ffffff]">
-                SwiftMoto Express
+                SwiftMoto Taxi
               </span>
             </div>
 
             <p className="text-sm font-matter text-[#bbc7c6] leading-[1.4] max-w-sm">
-              Rapid on-demand motorcycle courier logistics engineered specifically for Bloemfontein. Point-to-point delivery in 30–45 minutes across 14 Free State hubs.
+              Automated taxi network engineered for Bloemfontein. Comfort-tiered vehicles, women-only driver matching, and direct in-app driver payments.
             </p>
 
             <div className="pt-2 space-y-1.5 text-xs font-matter text-[#edfffe]">
-              <div>Operating Hours: 07:00 – 22:00 Daily</div>
+              <div>Operating Hours: 05:00 - 23:00 Daily</div>
               <div>Dispatch Line: <span className="font-mono text-[#ffffff]">+27 51 400 2000</span></div>
               <div>Email: <span className="font-mono text-[#bbc7c6]">dispatch@swiftmoto.co.za</span></div>
             </div>
@@ -46,32 +46,32 @@ export const Footer: React.FC = () => {
           {/* Services */}
           <div>
             <div className="eyebrow-label text-[#edfffe] mb-4">
-              SERVICES
+              TAXI TIERS
             </div>
             <ul className="space-y-3 text-xs font-matter">
               <li>
-                <button onClick={() => handleLink('services')} className="hover:text-[#ffffff] transition-colors text-left">
-                  Standard Rapid Courier
+                <button onClick={() => handleLink('order-wizard')} className="hover:text-[#ffffff] transition-colors text-left">
+                  Standard City Taxi
                 </button>
               </li>
               <li>
-                <button onClick={() => handleLink('services')} className="hover:text-[#ffffff] transition-colors text-left">
-                  Thermal Food Dispatch
+                <button onClick={() => handleLink('order-wizard')} className="hover:text-[#ffffff] transition-colors text-left">
+                  Comfort AC Cabin
                 </button>
               </li>
               <li>
-                <button onClick={() => handleLink('services')} className="hover:text-[#ffffff] transition-colors text-left">
-                  Pharmacy Prescription Collection
+                <button onClick={() => handleLink('order-wizard')} className="hover:text-[#ffffff] transition-colors text-left">
+                  Top-Rated Executive
                 </button>
               </li>
               <li>
-                <button onClick={() => handleLink('services')} className="hover:text-[#ffffff] transition-colors text-left">
-                  Retail Click & Collect
+                <button onClick={() => handleLink('signin')} className="hover:text-[#ffffff] transition-colors text-left">
+                  Women-Only Taxi Mode
                 </button>
               </li>
               <li>
-                <button onClick={() => handleLink('services')} className="hover:text-[#ffffff] transition-colors text-left">
-                  Scheduled Batch Logistics
+                <button onClick={() => handleLink('portal-customer', 'customer')} className="hover:text-[#ffffff] transition-colors text-left">
+                  Referral Promotions
                 </button>
               </li>
             </ul>

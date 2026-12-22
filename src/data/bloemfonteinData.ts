@@ -1,4 +1,4 @@
-import { BloemSuburb, Driver, Order, BusinessPartner, SupportTicket } from '../types';
+import { BloemSuburb, Driver, Order, BusinessPartner, SupportTicket, CarComfortTier } from '../types';
 
 export const BLOEMFONTEIN_CENTER = {
   lat: -29.1180,
@@ -81,24 +81,76 @@ export function calculateDeliveryQuote(
   };
 }
 
+export function calculateTaxiFare(
+  pickupSuburbName: string,
+  deliverySuburbName: string,
+  comfortTier: CarComfortTier = 'standard',
+  passengerCount: number = 1
+): {
+  distanceKm: number;
+  basePrice: number;
+  comfortMultiplier: number;
+  comfortSurcharge: number;
+  totalZar: number;
+  etaMinutes: number;
+} {
+  const pickup = BLOEM_SUBURBS.find(s => s.name.toLowerCase() === pickupSuburbName.toLowerCase()) || BLOEM_SUBURBS[0];
+  const delivery = BLOEM_SUBURBS.find(s => s.name.toLowerCase() === deliverySuburbName.toLowerCase()) || BLOEM_SUBURBS[1];
+  const distanceKm = calculateDistanceKm(pickup.lat, pickup.lng, delivery.lat, delivery.lng);
+
+  let basePrice = 35;
+  if (distanceKm > 3) {
+    basePrice += Math.round((distanceKm - 3) * 9);
+  }
+  const paxFee = passengerCount > 2 ? (passengerCount - 2) * 10 : 0;
+  const comfortMultiplier =
+    comfortTier === 'top_rated' ? 1.75 :
+    comfortTier === 'comfort' ? 1.35 : 1.0;
+
+  const rawTotal = (basePrice + paxFee) * comfortMultiplier;
+  const totalZar = Math.round(rawTotal);
+  const comfortSurcharge = totalZar - (basePrice + paxFee);
+  const etaMinutes = Math.min(45, Math.max(8, Math.round(5 + distanceKm * 2.4)));
+
+  return {
+    distanceKm,
+    basePrice: basePrice + paxFee,
+    comfortMultiplier,
+    comfortSurcharge,
+    totalZar,
+    etaMinutes,
+  };
+}
+
 export const INITIAL_DRIVERS: Driver[] = [
   {
     id: 'drv-101',
-    name: 'Kagiso Mokoena',
+    name: 'Vivian Khumalo',
     phone: '+27 82 459 1102',
-    email: 'kagiso.m@swiftmoto.co.za',
+    email: 'vivian.k@swiftmoto.co.za',
     avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-    rating: 4.95,
+    rating: 4.96,
     totalDeliveries: 428,
     onDuty: true,
-    currentLocation: { lat: -29.1150, lng: 26.2020 }, // Near Westdene/Brandwag
+    currentLocation: { lat: -29.1150, lng: 26.2020 },
     bikeReg: 'FS 482-901',
-    bikeModel: 'Honda Ace 125 (Swift Delivery Spec)',
+    bikeModel: 'Toyota Corolla Cross Executive',
+    carModel: 'Toyota Corolla Cross Executive (2025)',
+    carComfortTier: 'top_rated',
+    comfortRating: 4.95,
+    gender: 'female',
+    womenOnlyMode: true,
+    accountBalanceZar: 2450,
+    referralCode: 'SWIFT-VIVIAN-101',
+    midPickupCancelCount: 0,
     earningsToday: 485,
     earningsWeek: 2650,
     licenseStatus: 'verified',
     preTripInspectionPassed: true,
-    batteryLevel: 94
+    batteryLevel: 94,
+    accountStatus: 'active',
+    flagReports: [],
+    declineCount: 0
   },
   {
     id: 'drv-102',
@@ -109,14 +161,25 @@ export const INITIAL_DRIVERS: Driver[] = [
     rating: 4.88,
     totalDeliveries: 312,
     onDuty: true,
-    currentLocation: { lat: -29.0880, lng: 26.2180 }, // Near Bayswater
+    currentLocation: { lat: -29.0880, lng: 26.2180 },
     bikeReg: 'FS 719-332',
-    bikeModel: 'Sym XS125-K Express',
+    bikeModel: 'VW Polo Vivo Comfortline',
+    carModel: 'VW Polo Vivo Comfortline (2024)',
+    carComfortTier: 'comfort',
+    comfortRating: 4.7,
+    gender: 'male',
+    womenOnlyMode: false,
+    accountBalanceZar: 1820,
+    referralCode: 'SWIFT-SIPHO-102',
+    midPickupCancelCount: 0,
     earningsToday: 390,
     earningsWeek: 2180,
     licenseStatus: 'verified',
     preTripInspectionPassed: true,
-    batteryLevel: 88
+    batteryLevel: 88,
+    accountStatus: 'active',
+    flagReports: [],
+    declineCount: 0
   },
   {
     id: 'drv-103',
@@ -127,32 +190,54 @@ export const INITIAL_DRIVERS: Driver[] = [
     rating: 4.92,
     totalDeliveries: 560,
     onDuty: true,
-    currentLocation: { lat: -29.1230, lng: 26.1810 }, // Near Universitas
+    currentLocation: { lat: -29.1230, lng: 26.1810 },
     bikeReg: 'FS 554-109',
-    bikeModel: 'Bajaj Boxer 150 HD',
+    bikeModel: 'Suzuki Swift GL',
+    carModel: 'Suzuki Swift GL (2023)',
+    carComfortTier: 'standard',
+    comfortRating: 4.4,
+    gender: 'male',
+    womenOnlyMode: false,
+    accountBalanceZar: 3100,
+    referralCode: 'SWIFT-TSHEPO-103',
+    midPickupCancelCount: 0,
     earningsToday: 540,
     earningsWeek: 3100,
     licenseStatus: 'verified',
     preTripInspectionPassed: true,
-    batteryLevel: 91
+    batteryLevel: 91,
+    accountStatus: 'active',
+    flagReports: [],
+    declineCount: 0
   },
   {
     id: 'drv-104',
-    name: 'Pieter Botha',
+    name: 'Naledi Molefe',
     phone: '+27 79 112 8844',
-    email: 'pieter.b@swiftmoto.co.za',
-    avatar: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=150&auto=format&fit=crop&q=80',
-    rating: 4.79,
-    totalDeliveries: 189,
-    onDuty: false,
-    currentLocation: { lat: -29.1020, lng: 26.1600 }, // Langenhoven Park
+    email: 'naledi.m@swiftmoto.co.za',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
+    rating: 4.94,
+    totalDeliveries: 215,
+    onDuty: true,
+    currentLocation: { lat: -29.1020, lng: 26.1600 },
     bikeReg: 'FS 903-881',
-    bikeModel: 'Honda Ace 125',
-    earningsToday: 120,
-    earningsWeek: 1450,
+    bikeModel: 'Hyundai i20 Fluid',
+    carModel: 'Hyundai i20 Fluid (2024)',
+    carComfortTier: 'comfort',
+    comfortRating: 4.85,
+    gender: 'female',
+    womenOnlyMode: false,
+    accountBalanceZar: 1450,
+    referralCode: 'SWIFT-NALEDI-104',
+    midPickupCancelCount: 0,
+    earningsToday: 320,
+    earningsWeek: 1750,
     licenseStatus: 'verified',
     preTripInspectionPassed: true,
-    batteryLevel: 75
+    batteryLevel: 95,
+    accountStatus: 'active',
+    flagReports: [],
+    declineCount: 0
   }
 ];
 
@@ -163,30 +248,42 @@ export const INITIAL_ORDERS: Order[] = [
     customerName: 'Lerato Khumalo',
     customerPhone: '+27 84 555 1920',
     customerEmail: 'lerato.k@gmail.com',
-    pickupAddress: 'Mimosa Mall Pharmacy, 131 Kellner St',
+    customerRatingAvg: 4.9,
+    customerTotalTrips: 24,
+    passengerCount: 1,
+    passengerGender: 'female',
+    hasMaleCompanion: false,
+    comfortTierRequested: 'top_rated',
+    paidToDriverAccount: false,
+    driverProfileApprovedByPassenger: false,
+    driverDecision: 'pending',
+    pickupOtp: '4821',
+    otpVerified: false,
+    messages: [],
+    pickupAddress: 'Mimosa Mall, 131 Kellner St',
     pickupSuburb: 'Westdene',
-    pickupContact: 'Dis-Chem Dispensary Counter 3',
-    pickupNotes: 'Prescription pickup under ref #RX-99201',
+    pickupContact: 'Main Entrance Taxi Bay',
+    pickupNotes: 'Waiting near main entrance',
     deliveryAddress: '24 Paul Roux Ave',
     deliverySuburb: 'Dan Pienaar',
     recipientName: 'Lerato Khumalo',
     recipientPhone: '+27 84 555 1920',
-    deliveryNotes: 'Please ring the intercom at gate B',
-    packageCategory: 'Pharmacy & Medical',
+    deliveryNotes: 'Drop at gate B',
+    packageCategory: 'Executive Taxi Ride',
     packageSize: 'small',
-    packageDescription: 'Prescription medication in tamper-evident sealed pack',
-    declaredValueZar: 450,
-    serviceType: 'pharmacy',
+    packageDescription: '1 Passenger • Top-Rated Comfort Taxi',
+    declaredValueZar: 0,
+    serviceType: 'standard',
     isScheduled: false,
     distanceKm: 3.8,
     basePrice: 42,
-    serviceFee: 10,
-    totalZar: 52,
+    serviceFee: 32,
+    totalZar: 74,
     paymentMethod: 'card',
-    paymentStatus: 'paid',
-    status: 'in_transit',
+    paymentStatus: 'pending',
+    status: 'assigned',
     assignedDriverId: 'drv-101',
-    assignedDriverName: 'Kagiso Mokoena',
+    assignedDriverName: 'Vivian Khumalo',
     assignedDriverPhone: '+27 82 459 1102',
     riderBikeReg: 'FS 482-901',
     currentLocation: { lat: -29.1040, lng: 26.2110 },
@@ -199,6 +296,13 @@ export const INITIAL_ORDERS: Order[] = [
     customerName: 'Preller Gourmet Burgers',
     customerPhone: '+27 51 436 8800',
     customerEmail: 'orders@prellergourmet.co.za',
+    customerRatingAvg: 4.8,
+    customerTotalTrips: 87,
+    passengerCount: 0,
+    driverDecision: 'accepted',
+    pickupOtp: '7390',
+    otpVerified: true,
+    messages: [],
     pickupAddress: 'Preller Square, Graaf Reinet St',
     pickupSuburb: 'Dan Pienaar',
     pickupContact: 'Kitchen Dispatch',

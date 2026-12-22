@@ -1,27 +1,86 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloemfonteinMap } from '../components/common/BloemfonteinMap';
+import { StarRatingBadge } from '../components/common/StarRatingBadge';
 import { 
   Search, 
   Phone, 
   MessageSquare, 
-  CheckCircle2, 
   Share2,
-  ArrowUpRight,
-  Star
+  Star,
+  ShieldCheck,
+  Navigation,
+  Flag,
+  KeyRound,
+  Users,
+  Send,
+  LocateFixed
 } from 'lucide-react';
+import { maskPhoneNumber } from '../utils/encryptedCall';
 
 export const LiveTrackingPage: React.FC = () => {
-  const { orders, selectedTrackingId, setSelectedTrackingId, submitOrderRating, showToast } = useApp();
+  const {
+    orders,
+    drivers,
+    selectedTrackingId,
+    setSelectedTrackingId,
+    submitOrderRating,
+    startEncryptedCall,
+    respondToFareAdjustment,
+    sendOrderMessage,
+    flagDriverActivity,
+    payDriverInApp,
+    updatePassengerLocation,
+    showToast
+  } = useApp();
   const [searchInput, setSearchInput] = useState(selectedTrackingId || '');
   const [ratingVal, setRatingVal] = useState(5);
   const [reviewText, setReviewText] = useState('');
   const [showRatingModal, setShowRatingModal] = useState(false);
+  const [showFlagModal, setShowFlagModal] = useState(false);
+  const [flagReason, setFlagReason] = useState('Unsafe driving or route deviation');
+  const [passengerReply, setPassengerReply] = useState('');
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [paxGpsActive, setPaxGpsActive] = useState(false);
 
   const currentOrder = orders.find(
     o => o.trackingNumber.toLowerCase() === (selectedTrackingId || '').toLowerCase() ||
          o.id.toLowerCase() === (selectedTrackingId || '').toLowerCase()
   ) || orders[0];
+
+  const assignedDriver = drivers.find(d => d.id === currentOrder?.assignedDriverId);
+
+  useEffect(() => {
+    if (!currentOrder?.communicationDeadlineAt || currentOrder.status === 'cancelled' || currentOrder.status === 'delivered') {
+      setSecondsLeft(null);
+      return;
+    }
+    const update = () => {
+      const diff = Math.max(0, Math.ceil((currentOrder.communicationDeadlineAt! - Date.now()) / 1000));
+      setSecondsLeft(diff);
+    };
+    update();
+    const id = setInterval(update, 1000);
+    return () => clearInterval(id);
+  }, [currentOrder?.communicationDeadlineAt, currentOrder?.status]);
+
+  // Stream passenger's live device GPS to driver when enabled
+  useEffect(() => {
+    if (!paxGpsActive || !currentOrder || typeof navigator === 'undefined' || !navigator.geolocation) {
+      return;
+    }
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        updatePassengerLocation(currentOrder.id, pos.coords.latitude, pos.coords.longitude);
+      },
+      () => {
+        showToast('Device GPS unavailable; using pickup suburb coordinates.', 'warning');
+        setPaxGpsActive(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, [paxGpsActive, currentOrder?.id]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,37 +241,300 @@ export const LiveTrackingPage: React.FC = () => {
 
               {/* Assigned Rider */}
               {currentOrder.assignedDriverName && (
-                <div className="p-4 rounded-[12px] bg-[#012624] border border-[#707777]/30 space-y-2">
-                  <div className="eyebrow-label text-[#edfffe]">ASSIGNED RIDER</div>
+                <div className="p-4 rounded-[12px] bg-[#012624] border border-[#707777]/30 space-y-3">
                   <div className="flex items-center justify-between">
-                    <div>
-                      <div className="font-matter font-medium text-sm text-[#ffffff]">
-                        {currentOrder.assignedDriverName} <span className="text-[#fde9ff] text-xs font-normal">★ 4.9</span>
-                      </div>
-                      <div className="text-[10px] text-[#bbc7c6] font-mono mt-0.5">
-                        {currentOrder.riderBikeReg} • Honda Ace 125
+                    <div className="eyebrow-label text-[#edfffe]">ASSIGNED RIDER</div>
+                    <button
+                      type="button"
+                      onClick={() => setShowFlagModal(true)}
+                      className="inline-flex items-center gap-1 text-[10px] font-mono text-rose-300 hover:text-rose-200"
+                    >
+                      <Flag className="w-3 h-3" />
+                      <span>Flag Activity</span>
+                    </button>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      {assignedDriver?.avatar && (
+                        <img
+                          src={assignedDriver.avatar}
+                          alt={currentOrder.assignedDriverName}
+                          className="w-12 h-12 rounded-[8px] object-cover border border-[#cbfffc]/60 flex-shrink-0"
+                        />
+                      )}
+                      <div className="space-y-1">
+                        <div className="font-matter font-medium text-sm text-[#ffffff] flex flex-wrap items-center gap-2">
+                          <span>{currentOrder.assignedDriverName}</span>
+                          <StarRatingBadge rating={assignedDriver?.rating ?? 4.9} />
+                        </div>
+                        <div className="text-[10px] text-[#bbc7c6] font-mono">
+                          {assignedDriver?.carModel || currentOrder.riderBikeReg} •{' '}
+                          {(assignedDriver?.carComfortTier || 'standard').replace('_', ' ').toUpperCase()}
+                        </div>
+                        <div className="text-[10px] text-[#cbfffc] font-mono">
+                          {currentOrder.riderBikeReg} • {maskPhoneNumber(currentOrder.assignedDriverPhone)}
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex gap-1.5">
-                      <a
-                        href={`tel:${currentOrder.assignedDriverPhone}`}
-                        className="p-2.5 rounded-[6px] bg-[#011d1c] border border-[#707777]/40 text-[#ffffff] hover:border-[#cbfffc]"
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => startEncryptedCall({ order: currentOrder, callerRole: 'client' })}
+                        title="Encrypted Online Call"
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-[6px] bg-[#00827c] hover:bg-[#009b94] text-[#ffffff] text-xs font-matter transition-colors"
                       >
                         <Phone className="w-3.5 h-3.5" />
-                      </a>
-                      <a
-                        href={`https://wa.me/27824591102`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-2.5 rounded-[6px] bg-[#00827c] text-[#ffffff]"
+                        <span>Call</span>
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#cbfffc]" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          showToast(
+                            `Rider ${currentOrder.assignedDriverName} notified for ${currentOrder.trackingNumber}.`,
+                            'info',
+                            { title: 'SwiftMoto' }
+                          )
+                        }
+                        title="Send SwiftMoto Alert"
+                        className="p-2.5 rounded-[6px] bg-[#011d1c] border border-[#707777]/40 text-[#cbfffc] hover:border-[#cbfffc] transition-colors"
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
-                      </a>
+                      </button>
                     </div>
                   </div>
                 </div>
               )}
+
+              {/* In-App Driver Payment Gate */}
+              {currentOrder.status !== 'cancelled' && !currentOrder.paidToDriverAccount && (
+                <div className="p-4 rounded-[10px] bg-[#011d1c] border border-[#00827c] space-y-2.5">
+                  <div className="text-xs font-matter font-medium text-[#cbfffc]">
+                    Satisfied with {currentOrder.assignedDriverName}&apos;s Profile?
+                  </div>
+                  <p className="text-[11px] font-matter text-[#bbc7c6]">
+                    Pay R{currentOrder.totalZar} into the driver&apos;s in-app account so they can begin pickup.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => payDriverInApp(currentOrder.id)}
+                    className="w-full btn-aurora !py-2.5 text-xs"
+                  >
+                    Approve Driver &amp; Pay R{currentOrder.totalZar} In-App
+                  </button>
+                </div>
+              )}
+
+              {/* Communication Timeout Warning */}
+              {secondsLeft !== null && currentOrder.status !== 'cancelled' && (
+                <div className="p-3.5 rounded-[10px] bg-rose-950/40 border border-rose-700/70 space-y-1">
+                  <div className="text-xs font-mono font-medium text-[#fde9ff]">
+                    Reply to Driver Within {Math.floor(secondsLeft / 60)}:{(secondsLeft % 60).toString().padStart(2, '0')}
+                  </div>
+                  <p className="text-[11px] font-matter text-[#bbc7c6]">
+                    If you do not reply to your driver&apos;s message before the timer expires, this ride will auto-cancel.
+                  </p>
+                </div>
+              )}
+
+              {currentOrder.status === 'cancelled' && currentOrder.cancellationReason && (
+                <div className="p-3.5 rounded-[10px] bg-rose-950/50 border border-rose-700 text-xs font-matter text-[#fde9ff]">
+                  {currentOrder.cancellationReason}
+                </div>
+              )}
+
+              {/* Pickup OTP & Passenger Count */}
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="p-3 rounded-[8px] bg-[#011d1c] border border-[#707777]/30 flex items-center gap-2">
+                  <KeyRound className="w-4 h-4 text-[#cbfffc] flex-shrink-0" />
+                  <div>
+                    <div className="text-[9px] font-matter uppercase tracking-[0.12em] text-[#bbc7c6]">
+                      RESEND OTP
+                    </div>
+                    <div className="text-sm font-mono font-medium text-[#cbfffc]">
+                      {currentOrder.pickupOtp || '4821'} {currentOrder.otpVerified ? '✓' : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className="p-3 rounded-[8px] bg-[#011d1c] border border-[#707777]/30 flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#fde9ff] flex-shrink-0" />
+                  <div>
+                    <div className="text-[9px] font-matter uppercase tracking-[0.12em] text-[#bbc7c6]">
+                      PASSENGERS
+                    </div>
+                    <div className="text-sm font-mono font-medium text-[#ffffff]">
+                      {currentOrder.passengerCount ?? 0} Disclosed
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Fare Adjustment Request from Driver */}
+              {currentOrder.fareAdjustmentRequest && currentOrder.fareAdjustmentRequest.status === 'pending' && (
+                <div className="p-4 rounded-[10px] bg-[#011d1c] border border-[#fde9ff]/60 space-y-3 swift-fade-scale">
+                  <div className="text-xs font-matter font-medium text-[#fde9ff]">
+                    Driver Requested +R{currentOrder.fareAdjustmentRequest.additionalZar} Fare Adjustment
+                  </div>
+                  <p className="text-xs font-matter text-[#bbc7c6]">
+                    Reason: {currentOrder.fareAdjustmentRequest.reason}
+                  </p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => respondToFareAdjustment(currentOrder.id, false)}
+                      className="btn-kelp py-2 text-xs justify-center"
+                    >
+                      Decline
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => respondToFareAdjustment(currentOrder.id, true)}
+                      className="btn-aurora py-2 text-xs justify-center"
+                    >
+                      Approve +R{currentOrder.fareAdjustmentRequest.additionalZar}
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* In-App Driver Payment Gate */}
+              {currentOrder.status !== 'cancelled' && !currentOrder.paidToDriverAccount && (
+                <div className="p-4 rounded-[10px] bg-[#011d1c] border border-[#00827c] space-y-2.5">
+                  <div className="text-xs font-matter font-medium text-[#cbfffc]">
+                    Satisfied with {currentOrder.assignedDriverName}&apos;s Profile?
+                  </div>
+                  <p className="text-[11px] font-matter text-[#bbc7c6]">
+                    Pay R{currentOrder.totalZar} into the driver&apos;s in-app account so they can begin pickup.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => payDriverInApp(currentOrder.id)}
+                    className="w-full btn-aurora !py-2.5 text-xs"
+                  >
+                    Approve Driver &amp; Pay R{currentOrder.totalZar} In-App
+                  </button>
+                </div>
+              )}
+
+              {/* Communication Timeout Warning */}
+              {secondsLeft !== null && currentOrder.status !== 'cancelled' && (
+                <div className="p-3.5 rounded-[10px] bg-rose-950/40 border border-rose-700/70 space-y-1">
+                  <div className="text-xs font-mono font-medium text-[#fde9ff]">
+                    Reply to Driver Within {Math.floor(secondsLeft / 60)}:{(secondsLeft % 60).toString().padStart(2, '0')}
+                  </div>
+                  <p className="text-[11px] font-matter text-[#bbc7c6]">
+                    If you do not reply to your driver&apos;s message before the timer expires, this ride will auto-cancel.
+                  </p>
+                </div>
+              )}
+
+              {currentOrder.status === 'cancelled' && currentOrder.cancellationReason && (
+                <div className="p-3.5 rounded-[10px] bg-rose-950/50 border border-rose-700 text-xs font-matter text-[#fde9ff]">
+                  {currentOrder.cancellationReason}
+                </div>
+              )}
+
+              {/* Driver Messages & Automated Greeting Thread */}
+              <div className="p-4 rounded-[10px] bg-[#011d1c] border border-[#707777]/30 space-y-3">
+                <div className="eyebrow-label text-[#edfffe]">DRIVER MESSAGES (RESEND + APP)</div>
+                <div className="space-y-2 max-h-40 overflow-y-auto">
+                  {(currentOrder.messages || []).length === 0 ? (
+                    <div className="text-xs font-matter text-[#bbc7c6]">
+                      Automated arrival greeting will appear here once your driver confirms.
+                    </div>
+                  ) : (
+                    (currentOrder.messages || []).map((msg) => (
+                      <div
+                        key={msg.id}
+                        className="p-2.5 rounded-[8px] bg-[#012624] border border-[#00827c]/50 text-xs font-matter space-y-1"
+                      >
+                        <div className="flex justify-between text-[10px] font-mono text-[#cbfffc]">
+                          <span>{msg.senderName}</span>
+                          <span>{msg.sentAt}</span>
+                        </div>
+                        <p className="text-[#ffffff]">{msg.text}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (!passengerReply.trim()) return;
+                    await sendOrderMessage(currentOrder.id, currentOrder.customerName, 'passenger', passengerReply);
+                    setPassengerReply('');
+                  }}
+                  className="flex gap-2"
+                >
+                  <input
+                    type="text"
+                    value={passengerReply}
+                    onChange={(e) => setPassengerReply(e.target.value)}
+                    placeholder="Reply to driver..."
+                    className="flex-1 px-3 py-2 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff] focus:outline-none focus:border-[#cbfffc]"
+                  />
+                  <button type="submit" className="btn-kelp py-2 px-3 text-xs border border-[#00827c]">
+                    <Send className="w-3.5 h-3.5 text-[#cbfffc]" />
+                  </button>
+                </form>
+              </div>
+
+              {/* Live GPS for Both Driver & Passenger */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {currentOrder.currentLocation && (
+                  <div className="p-3.5 rounded-[10px] bg-[#011d1c] border border-[#00827c]/60 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="w-2 h-2 rounded-full bg-[#cbfffc] animate-pulse" />
+                      <div>
+                        <div className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#cbfffc]">
+                          DRIVER LIVE GPS
+                        </div>
+                        <div className="text-xs font-mono text-[#ffffff]">
+                          {currentOrder.currentLocation.lat.toFixed(5)}, {currentOrder.currentLocation.lng.toFixed(5)}
+                        </div>
+                      </div>
+                    </div>
+                    <Navigation className="w-3.5 h-3.5 text-[#cbfffc]" />
+                  </div>
+                )}
+
+                <div className="p-3.5 rounded-[10px] bg-[#011d1c] border border-[#fde9ff]/40 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#fde9ff] animate-pulse" />
+                    <div>
+                      <div className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#fde9ff]">
+                        PASSENGER LIVE GPS
+                      </div>
+                      <div className="text-xs font-mono text-[#ffffff]">
+                        {currentOrder.passengerLocation
+                          ? `${currentOrder.passengerLocation.lat.toFixed(5)}, ${currentOrder.passengerLocation.lng.toFixed(5)}`
+                          : 'Pickup Suburb Active'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !paxGpsActive;
+                      setPaxGpsActive(next);
+                      showToast(
+                        next ? 'Sharing your live GPS with your driver.' : 'Passenger live GPS paused.',
+                        next ? 'success' : 'info'
+                      );
+                    }}
+                    className={`px-2 py-1 rounded-[4px] text-[9px] font-mono uppercase border ${
+                      paxGpsActive
+                        ? 'bg-[#003734] border-[#fde9ff] text-[#fde9ff]'
+                        : 'bg-[#012624] border-[#707777]/40 text-[#bbc7c6]'
+                    }`}
+                    title="Share Your Device GPS"
+                  >
+                    <LocateFixed className="w-3 h-3 inline mr-1" />
+                    {paxGpsActive ? 'LIVE' : 'Share'}
+                  </button>
+                </div>
+              </div>
 
               {/* Proof of Delivery / Review */}
               {currentOrder.status === 'delivered' && (
@@ -274,8 +596,8 @@ export const LiveTrackingPage: React.FC = () => {
 
       {/* Review Dialog */}
       {showRatingModal && (
-        <div className="fixed inset-0 bg-[#011d1c]/90 backdrop-blur-md z-50 flex items-center justify-center p-4">
-          <div className="card-kelp max-w-md w-full p-8 space-y-4">
+        <div className="fixed inset-0 bg-[#011d1c]/90 backdrop-blur-md z-[1200] flex items-center justify-center p-4">
+          <div className="swift-slide-up card-kelp max-w-md w-full p-8 space-y-4">
             <h3 className="font-matter font-medium text-lg text-[#ffffff] text-center">
               Rate Rider & Delivery
             </h3>
@@ -315,6 +637,47 @@ export const LiveTrackingPage: React.FC = () => {
                 className="flex-1 btn-aurora"
               >
                 Submit Review
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Flag Driver Activity Dialog */}
+      {showFlagModal && currentOrder?.assignedDriverId && (
+        <div className="fixed inset-0 bg-[#011d1c]/90 backdrop-blur-md z-[1200] flex items-end sm:items-center justify-center p-4">
+          <div className="swift-slide-up card-kelp border border-rose-700 max-w-md w-full p-6 space-y-4">
+            <h3 className="font-matter font-medium text-lg text-[#ffffff]">
+              Flag Driver Activity
+            </h3>
+            <p className="text-xs font-matter text-[#bbc7c6]">
+              Flagging {currentOrder.assignedDriverName} immediately suspends their account pending safety review.
+            </p>
+            <textarea
+              value={flagReason}
+              onChange={(e) => setFlagReason(e.target.value)}
+              rows={3}
+              className="w-full p-3 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+            />
+            <div className="flex gap-2">
+              <button type="button" onClick={() => setShowFlagModal(false)} className="flex-1 btn-kelp">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  flagDriverActivity(
+                    currentOrder.assignedDriverId!,
+                    flagReason,
+                    'critical',
+                    currentOrder.customerName,
+                    true
+                  );
+                  setShowFlagModal(false);
+                }}
+                className="flex-1 py-2.5 px-4 rounded-[6px] bg-rose-800 hover:bg-rose-700 text-[#ffffff] text-xs font-matter uppercase tracking-[0.1em]"
+              >
+                Flag & Suspend
               </button>
             </div>
           </div>

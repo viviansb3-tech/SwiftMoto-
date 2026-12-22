@@ -58,19 +58,19 @@ export const HomePage: React.FC = () => {
             {/* Eyebrow Label */}
             <div className="flex justify-center">
               <span className="eyebrow-label text-[#edfffe] bg-[#003734]/80 border border-[#707777]/30 px-3.5 py-1.5 rounded-[6px]">
-                RAPID MOBILITY TERMINAL • BLOEMFONTEIN
+                AUTOMATED TAXI NETWORK • BLOEMFONTEIN
               </span>
             </div>
 
             {/* Hero Headline (61-96px Matter 500, line-height 1.0, tracking -0.04em) */}
             <h1 className="text-5xl sm:text-7xl lg:text-[86px] font-matter font-medium text-[#ffffff] tracking-[-0.046em] leading-[1.0]">
-              Bloemfontein, <br />
-              delivered faster.
+              Your taxi, <br />
+              on your terms.
             </h1>
 
             {/* Subtext (16px Matter 400, Silver Mist, centered narrow column) */}
             <p className="text-base sm:text-lg font-matter font-normal text-[#bbc7c6] leading-[1.4] max-w-xl mx-auto">
-              Rapid on-demand motorcycle logistics terminal connecting residents, healthcare clinics, and commercial merchants in <strong className="text-[#ffffff] font-medium">30–45 minutes</strong> across the Free State.
+              Automated passenger &amp; driver taxi platform with <strong className="text-[#ffffff] font-medium">comfort-tiered vehicles</strong>, optional <strong className="text-[#ffffff] font-medium">women-only rides</strong>, in-app driver payments, and live Waze navigation.
             </p>
 
             {/* Action Triggers */}
@@ -79,15 +79,15 @@ export const HomePage: React.FC = () => {
                 onClick={() => setCurrentTab('order-wizard')}
                 className="btn-aurora"
               >
-                <span>Request Dispatch</span>
+                <span>Book a Taxi</span>
                 <ArrowUpRight className="w-4 h-4" />
               </button>
 
               <button
-                onClick={() => setCurrentTab('tracking')}
+                onClick={() => setCurrentTab('signin')}
                 className="btn-kelp"
               >
-                <span>Live Terminal Radar</span>
+                <span>Driver / Passenger Setup</span>
                 <ArrowUpRight className="w-4 h-4 text-[#bbc7c6]" />
               </button>
             </div>
@@ -122,19 +122,19 @@ export const HomePage: React.FC = () => {
           
           <div className="p-4 space-y-2">
             <div className="text-6xl sm:text-7xl lg:text-[86px] font-matter font-medium text-[#fde9ff] tracking-[-0.046em] leading-[1.0]">
-              28m
+              8m
             </div>
             <div className="text-xs font-matter font-normal uppercase tracking-[0.12em] text-[#edfffe]">
-              Average Point-to-Point Transit
+              Average Driver Pickup ETA
             </div>
           </div>
 
           <div className="p-4 space-y-2">
             <div className="text-6xl sm:text-7xl lg:text-[86px] font-matter font-medium text-[#fde9ff] tracking-[-0.046em] leading-[1.0]">
-              100%
+              5★
             </div>
             <div className="text-xs font-matter font-normal uppercase tracking-[0.12em] text-[#edfffe]">
-              Digital Signature & Photo POD
+              Driver &amp; Passenger Profile Ratings
             </div>
           </div>
 
@@ -143,7 +143,7 @@ export const HomePage: React.FC = () => {
               14
             </div>
             <div className="text-xs font-matter font-normal uppercase tracking-[0.12em] text-[#edfffe]">
-              Free State Suburb Coverage Hubs
+              Bloemfontein Taxi Coverage Zones
             </div>
           </div>
 
@@ -155,13 +155,13 @@ export const HomePage: React.FC = () => {
         
         <div className="space-y-3">
           <div className="eyebrow-label text-[#edfffe]">
-            LOGISTICS DIVISIONS
+            COMFORT &amp; SAFETY TIERS
           </div>
           <h2 className="text-3xl sm:text-4xl font-matter font-medium text-[#ffffff] tracking-[-0.04em]">
-            Specialized Motorcycle Courier Solutions
+            Automated Taxi Rides Built Around Comfort &amp; Trust
           </h2>
           <p className="text-base font-matter text-[#bbc7c6] max-w-xl">
-            Instrument-engineered delivery channels built for speed, security, and verified chain of custody.
+            Inspect your driver&apos;s profile and car comfort tier before paying in-app, with optional women-only driver matching.
           </p>
         </div>
 
@@ -170,17 +170,17 @@ export const HomePage: React.FC = () => {
           {/* Left Column: Stacked Feature Cards & Rows */}
           <div className="lg:col-span-7 space-y-4">
             
-            {/* Card 1: Standard Rapid Courier */}
-            <div className="card-kelp flex items-start justify-between gap-4">
+            {/* Card 1: Standard Taxi */}
+            <div className="card-kelp border border-transparent hover:border-[#00827c] transition-colors flex items-start justify-between gap-4">
               <div className="space-y-3 flex-1">
                 <div className="text-[10px] font-matter uppercase tracking-[0.15em] text-[#cbfffc]">
-                  PEER-TO-PEER EXPRESS
+                  1.0X BASE FARE
                 </div>
                 <h3 className="font-matter font-medium text-2xl sm:text-3xl text-[#ffffff] tracking-[-0.02em]">
-                  Standard Rapid Courier
+                  Standard City Taxi
                 </h3>
                 <p className="text-sm font-matter text-[#bbc7c6] leading-[1.4]">
-                  High-agility motorcycle transport for urgent contracts, electronics, keys, and parcels up to 5kg across Bloemfontein.
+                  Reliable, clean everyday sedans for quick Bloemfontein point-to-point rides with live Waze routing and Resend OTP verification.
                 </p>
                 <div className="text-xs font-matter text-[#edfffe] pt-1">
                   Starting at <strong className="text-[#ffffff]">R35.00</strong> (First 3km included)
@@ -189,73 +189,73 @@ export const HomePage: React.FC = () => {
               <button 
                 onClick={() => setCurrentTab('order-wizard')}
                 className="btn-arrow-icon"
-                title="Book Standard Courier"
+                title="Book Standard Taxi"
               >
                 <ArrowUpRight className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Card 2: Hot Food & Meal Runs */}
-            <div className="card-feature-row flex items-start justify-between gap-4">
+            {/* Card 2: Comfort AC */}
+            <div className="card-feature-row border border-transparent hover:border-[#00827c] transition-colors flex items-start justify-between gap-4">
               <div className="space-y-2 flex-1">
                 <div className="text-[10px] font-matter uppercase tracking-[0.15em] text-[#bbc7c6]">
-                  THERMAL RETENTION
+                  1.35X COMFORT TIER
                 </div>
                 <h3 className="font-matter font-medium text-2xl text-[#ffffff] tracking-[-0.02em]">
-                  Hot Meal & Grocery Dispatch
+                  Comfort AC Cabin
                 </h3>
                 <p className="text-sm font-matter text-[#bbc7c6] leading-[1.4]">
-                  Insulated thermal cargo containers and stabilized beverage fixtures keeping restaurant orders hot and intact.
+                  Spacious legroom, climate-controlled cabins, and 4.7★+ comfort-rated vehicles for 1–4 passengers.
                 </p>
               </div>
               <button 
-                onClick={() => setCurrentTab('services')}
+                onClick={() => setCurrentTab('order-wizard')}
                 className="btn-arrow-icon"
-                title="View Service"
+                title="Book Comfort Taxi"
               >
                 <ArrowUpRight className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Card 3: Pharmacy Collections */}
-            <div className="card-feature-row flex items-start justify-between gap-4">
+            {/* Card 3: Top-Rated Executive */}
+            <div className="card-feature-row border border-transparent hover:border-[#00827c] transition-colors flex items-start justify-between gap-4">
               <div className="space-y-2 flex-1">
                 <div className="text-[10px] font-matter uppercase tracking-[0.15em] text-[#bbc7c6]">
-                  CONFIDENTIAL & SEALED
+                  1.75X TOP-RATED COMFORT
                 </div>
                 <h3 className="font-matter font-medium text-2xl text-[#ffffff] tracking-[-0.02em]">
-                  Pharmacy & Health Collections
+                  Top-Rated Executive
                 </h3>
                 <p className="text-sm font-matter text-[#bbc7c6] leading-[1.4]">
-                  Tamper-evident prescription pickup from Dis-Chem, Clicks, and medical centers with doorstep OTP validation.
+                  Premium SUVs and executive sedans with top-rated comfort interiors, encrypted in-app calling, and priority pickup.
                 </p>
               </div>
               <button 
-                onClick={() => setCurrentTab('services')}
+                onClick={() => setCurrentTab('order-wizard')}
                 className="btn-arrow-icon"
-                title="View Service"
+                title="Book Executive Taxi"
               >
                 <ArrowUpRight className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Card 4: Business Merchant SLA */}
-            <div className="card-kelp flex items-start justify-between gap-4">
+            {/* Card 4: Women-Only Rides */}
+            <div className="card-kelp border border-transparent hover:border-[#00827c] transition-colors flex items-start justify-between gap-4">
               <div className="space-y-2 flex-1">
                 <div className="text-[10px] font-matter uppercase tracking-[0.15em] text-[#cbfffc]">
-                  COMMERCIAL CONTRACTS
+                  SAFETY-FIRST MATCHING
                 </div>
                 <h3 className="font-matter font-medium text-2xl text-[#ffffff] tracking-[-0.02em]">
-                  Merchant Fleet Logistics
+                  Women-Only Taxi Mode
                 </h3>
                 <p className="text-sm font-matter text-[#bbc7c6] leading-[1.4]">
-                  Outsourced fleet capacity with merchant web dispatch, consolidated 30-day invoicing, and dedicated rider allocation.
+                  Female drivers can enable Women-Only Mode so only women passengers can request them, with full rights to reject male companions or set custom fares.
                 </p>
               </div>
               <button 
-                onClick={() => setCurrentTab('business')}
+                onClick={() => setCurrentTab('signin')}
                 className="btn-arrow-icon"
-                title="Explore B2B Solutions"
+                title="Set Up Driver or Passenger Profile"
               >
                 <ArrowUpRight className="w-4 h-4" />
               </button>
@@ -384,7 +384,7 @@ export const HomePage: React.FC = () => {
                   )}
                 </button>
                 {isOpen && (
-                  <div className="px-5 pb-5 text-xs font-matter text-[#bbc7c6] leading-[1.4] border-t border-[#707777]/20 pt-3">
+                  <div className="swift-slide-up px-5 pb-5 text-xs font-matter text-[#bbc7c6] leading-[1.4] border-t border-[#707777]/20 pt-3">
                     {faq.a}
                   </div>
                 )}

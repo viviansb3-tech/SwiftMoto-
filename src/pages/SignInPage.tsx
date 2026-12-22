@@ -1,329 +1,589 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { Role } from '../types';
-import { ArrowUpRight, ShieldCheck, Mail, Lock, User, Phone, CheckCircle2 } from 'lucide-react';
+import { CarComfortTier, Gender, Role } from '../types';
+import { sendPassengerEmail } from '../utils/resendClient';
+import { ArrowUpRight, ShieldCheck, User, Car, Sparkles, Tag, Lock, Mail } from 'lucide-react';
+
+const AVATAR_PRESETS = [
+  'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&auto=format&fit=crop&q=80',
+  'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=150&auto=format&fit=crop&q=80',
+];
 
 export const SignInPage: React.FC = () => {
-  const { setCurrentRole, setCurrentTab, showToast } = useApp();
+  const {
+    passengerProfile,
+    setupPassengerProfile,
+    setupDriverProfile,
+    loginUser,
+    registerUser,
+    loginWithGoogle,
+    completeMfaVerification,
+    setCurrentTab,
+    showToast,
+  } = useApp();
 
-  const [authMode, setAuthMode] = useState<'signin' | 'register'>('signin');
-  const [selectedRole, setSelectedRole] = useState<Role>('customer');
-  const [email, setEmail] = useState('lerato.k@gmail.com');
-  const [password, setPassword] = useState('Password123!');
-  const [fullName, setFullName] = useState('Lerato Khumalo');
-  const [phone, setPhone] = useState('+27 82 555 1234');
+  const [mode, setMode] = useState<'signin' | 'passenger' | 'driver'>('signin');
+
+  // Sign-In State
+  const [loginRole, setLoginRole] = useState<Role>('customer');
+  const [loginEmail, setLoginEmail] = useState('lerato.k@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('Password123!');
+
+  // MFA Modal State
   const [showMfaModal, setShowMfaModal] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
-  const [pendingRole, setPendingRole] = useState<Role>('customer');
+  const [expectedOtp, setExpectedOtp] = useState('482910');
+  const [pendingTargetTab, setPendingTargetTab] = useState('portal-driver');
 
-  const handleEmailAuth = (e: React.FormEvent) => {
+  // Passenger Setup State
+  const [paxName, setPaxName] = useState(passengerProfile.name || 'Lerato Khumalo');
+  const [paxEmail, setPaxEmail] = useState(passengerProfile.email || 'lerato.k@gmail.com');
+  const [paxPassword, setPaxPassword] = useState('Password123!');
+  const [paxPhone, setPaxPhone] = useState(passengerProfile.phone || '+27 84 555 1920');
+  const [paxGender, setPaxGender] = useState<Gender>(passengerProfile.gender || 'female');
+  const [paxPromo, setPaxPromo] = useState(passengerProfile.referredByCode || '');
+
+  // Driver Setup State
+  const [drvName, setDrvName] = useState('Vivian Khumalo');
+  const [drvEmail, setDrvEmail] = useState('vivian.k@swiftmoto.co.za');
+  const [drvPassword, setDrvPassword] = useState('Password123!');
+  const [drvPhone, setDrvPhone] = useState('+27 82 459 1102');
+  const [drvGender, setDrvGender] = useState<Gender>('female');
+  const [drvAvatar, setDrvAvatar] = useState(AVATAR_PRESETS[0]);
+  const [carModel, setCarModel] = useState('Toyota Corolla Cross Executive');
+  const [plateNumber, setPlateNumber] = useState('FS 882-KZN');
+  const [comfortTier, setComfortTier] = useState<CarComfortTier>('top_rated');
+  const [womenOnlyMode, setWomenOnlyMode] = useState<boolean>(true);
+  const [drvPromo, setDrvPromo] = useState('');
+
+  const triggerMfaChallenge = async (email: string, name: string, targetTab: string) => {
+    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    setExpectedOtp(code);
+    setPendingTargetTab(targetTab);
+    setShowMfaModal(true);
+    await sendPassengerEmail({
+      to: email,
+      type: 'otp',
+      trackingNumber: 'AUTH-MFA',
+      recipientName: name,
+      otpCode: code,
+    });
+    showToast(`MFA OTP ${code} sent to ${email} (or use demo 482910).`, 'info', {
+      title: 'SwiftMoto Auth OTP',
+    });
+  };
+
+  const handleSignInSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    processAuth(selectedRole, 'email', email);
-  };
+    const res = await loginUser({ email: loginEmail, password: loginPassword, role: loginRole });
+    if (!res.ok) return;
 
-  const handleSocialAuth = (provider: 'Google' | 'Apple') => {
-    const emailToUse = provider === 'Google' ? 'user.google@gmail.com' : 'apple.user@privaterelay.appleid.com';
-    processAuth(selectedRole, provider, emailToUse);
-  };
+    const targetTab =
+      loginRole === 'driver'
+        ? 'portal-driver'
+        : loginRole === 'management'
+          ? 'portal-management'
+          : 'portal-customer';
 
-  const processAuth = (role: Role, providerName: string, userEmail: string) => {
-    // If role is privileged (driver or dispatch), trigger MFA challenge
-    if (role === 'driver' || role === 'management') {
-      setPendingRole(role);
-      setShowMfaModal(true);
-      showToast(`MFA Challenge sent to registered device for ${role.toUpperCase()}`, 'info');
+    if (res.requiresMfa) {
+      await triggerMfaChallenge(loginEmail, loginEmail.split('@')[0], targetTab);
       return;
     }
 
-    completeLogin(role, providerName, userEmail);
+    setCurrentTab(targetTab);
+    showToast(`Signed in as ${loginRole.toUpperCase()}.`, 'success', { title: 'SwiftMoto Auth' });
   };
 
-  const completeLogin = (role: Role, providerName: string, userEmail: string) => {
-    setCurrentRole(role);
+  const handleGoogleSignIn = async () => {
+    const res = loginWithGoogle(loginRole);
     const targetTab =
-      role === 'customer' ? 'portal-customer' :
-      role === 'driver' ? 'portal-driver' :
-      role === 'business' ? 'portal-business' : 'portal-management';
+      loginRole === 'driver'
+        ? 'portal-driver'
+        : loginRole === 'management'
+          ? 'portal-management'
+          : 'portal-customer';
 
+    if (res.requiresMfa) {
+      await triggerMfaChallenge(loginEmail, 'Google User', targetTab);
+      return;
+    }
     setCurrentTab(targetTab);
-    showToast(`Signed in via ${providerName} as ${role.toUpperCase()}`, 'success');
+    showToast('Signed in with Google.', 'success', { title: 'SwiftMoto Auth' });
   };
 
   const handleVerifyMfa = (e: React.FormEvent) => {
     e.preventDefault();
-    if (mfaCode.length !== 6 && mfaCode !== '482910') {
-      showToast('Please enter a valid 6-digit TOTP code (Default Demo: 482910)', 'error');
+    const clean = mfaCode.trim();
+    if (clean !== expectedOtp && clean !== '482910') {
+      showToast(`Invalid OTP. Enter ${expectedOtp} or demo 482910.`, 'error', {
+        title: 'SwiftMoto Auth',
+      });
       return;
     }
+    completeMfaVerification();
     setShowMfaModal(false);
-    completeLogin(pendingRole, 'MFA-Verified Auth', email);
+    setMfaCode('');
+    setCurrentTab(pendingTargetTab);
   };
 
-  const handleQuickDemo = (role: Role, tab: string) => {
-    setCurrentRole(role);
-    setCurrentTab(tab);
-    showToast(`Loaded ${role.toUpperCase()} portal demo mode`, 'info');
+  const handlePassengerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const authRes = await registerUser({
+      email: paxEmail,
+      password: paxPassword,
+      displayName: paxName,
+      role: 'customer',
+    });
+    if (!authRes.ok) return;
+
+    setupPassengerProfile({
+      name: paxName,
+      email: paxEmail,
+      phone: paxPhone,
+      gender: paxGender,
+      referralCodeInput: paxPromo,
+    });
+    setCurrentTab('portal-customer');
+  };
+
+  const handleDriverSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const authRes = await registerUser({
+      email: drvEmail,
+      password: drvPassword,
+      displayName: drvName,
+      role: 'driver',
+    });
+    if (!authRes.ok) return;
+
+    setupDriverProfile({
+      name: drvName,
+      email: drvEmail,
+      phone: drvPhone,
+      gender: drvGender,
+      avatar: drvAvatar,
+      carModel,
+      plateNumber,
+      comfortTier,
+      womenOnlyMode: drvGender === 'female' ? womenOnlyMode : false,
+      referralCodeInput: drvPromo,
+    });
+    await triggerMfaChallenge(drvEmail, drvName, 'portal-driver');
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-6 sm:px-10 py-16 space-y-10">
-      
-      <div className="text-center max-w-md mx-auto space-y-2">
-        <div className="eyebrow-label text-[#edfffe] justify-center">ENTERPRISE AUTHENTICATION</div>
-        <h1 className="text-3xl font-matter font-medium text-[#ffffff] tracking-[-0.04em]">
-          {authMode === 'signin' ? 'Sign In to SwiftMoto' : 'Create SwiftMoto Account'}
+    <div className="max-w-3xl mx-auto px-6 sm:px-10 py-12 space-y-8">
+      <div className="text-center space-y-2">
+        <div className="eyebrow-label text-[#edfffe] justify-center">AUTHENTICATION &amp; ONBOARDING</div>
+        <h1 className="text-3xl sm:text-4xl font-matter font-medium text-[#ffffff] tracking-[-0.04em]">
+          SwiftMoto Taxi Access
         </h1>
         <p className="text-xs font-matter text-[#bbc7c6]">
-          Multi-provider authentication with Google, Apple, and Email.
+          Sign in or set up an authenticated Passenger or Driver profile with OTP verification.
         </p>
       </div>
 
-      {/* Role Selection Tabs */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-2xl mx-auto">
-        {[
-          { role: 'customer', label: 'CUSTOMER', email: 'lerato.k@gmail.com' },
-          { role: 'driver', label: 'DRIVER HUD', email: 'kagiso.m@swiftmoto.co.za' },
-          { role: 'business', label: 'MERCHANT', email: 'orders@prellergourmet.co.za' },
-          { role: 'management', label: 'DISPATCH', email: 'dispatch@swiftmoto.co.za' }
-        ].map((item) => {
-          const isSelected = selectedRole === item.role;
-          return (
-            <button
-              key={item.role}
-              type="button"
-              onClick={() => {
-                setSelectedRole(item.role as Role);
-                setEmail(item.email);
-              }}
-              className={`p-3.5 rounded-[8px] border text-center transition-all ${
-                isSelected
-                  ? 'border-[#cbfffc] bg-[#003734] text-[#ffffff] font-medium'
-                  : 'border-[#707777]/30 bg-[#011d1c] text-[#bbc7c6] hover:border-[#cbfffc]/50'
-              }`}
-            >
-              <span className="text-xs font-matter uppercase tracking-[0.12em]">{item.label}</span>
-            </button>
-          );
-        })}
+      {/* Mode Switch */}
+      <div className="grid grid-cols-3 gap-2.5 max-w-xl mx-auto">
+        <button
+          type="button"
+          onClick={() => setMode('signin')}
+          className={`p-3 rounded-[8px] border text-xs font-matter uppercase tracking-[0.08em] flex items-center justify-center gap-1.5 transition-colors ${
+            mode === 'signin'
+              ? 'bg-[#003734] border-[#cbfffc] text-[#cbfffc]'
+              : 'bg-[#011d1c] border-[#707777]/30 text-[#bbc7c6]'
+          }`}
+        >
+          <Lock className="w-3.5 h-3.5" />
+          <span>Sign In</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('passenger')}
+          className={`p-3 rounded-[8px] border text-xs font-matter uppercase tracking-[0.08em] flex items-center justify-center gap-1.5 transition-colors ${
+            mode === 'passenger'
+              ? 'bg-[#003734] border-[#cbfffc] text-[#cbfffc]'
+              : 'bg-[#011d1c] border-[#707777]/30 text-[#bbc7c6]'
+          }`}
+        >
+          <User className="w-3.5 h-3.5" />
+          <span>Passenger Setup</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMode('driver')}
+          className={`p-3 rounded-[8px] border text-xs font-matter uppercase tracking-[0.08em] flex items-center justify-center gap-1.5 transition-colors ${
+            mode === 'driver'
+              ? 'bg-[#003734] border-[#cbfffc] text-[#cbfffc]'
+              : 'bg-[#011d1c] border-[#707777]/30 text-[#bbc7c6]'
+          }`}
+        >
+          <Car className="w-3.5 h-3.5" />
+          <span>Driver Setup</span>
+        </button>
       </div>
 
-      {/* Main Authentication Card */}
-      <div className="max-w-md mx-auto card-kelp p-8 space-y-6">
-        
-        {/* Toggle Sign In / Register */}
-        <div className="flex border-b border-[#707777]/30 pb-3">
-          <button
-            onClick={() => setAuthMode('signin')}
-            className={`flex-1 text-center py-2 text-xs font-matter uppercase tracking-[0.12em] transition-colors ${
-              authMode === 'signin' ? 'text-[#cbfffc] border-b-2 border-[#cbfffc] font-medium' : 'text-[#bbc7c6]'
-            }`}
-          >
-            Sign In
-          </button>
-          <button
-            onClick={() => setAuthMode('register')}
-            className={`flex-1 text-center py-2 text-xs font-matter uppercase tracking-[0.12em] transition-colors ${
-              authMode === 'register' ? 'text-[#cbfffc] border-b-2 border-[#cbfffc] font-medium' : 'text-[#bbc7c6]'
-            }`}
-          >
-            Register
-          </button>
-        </div>
-
-        {/* Social Authentication Buttons */}
-        <div className="space-y-3">
-          {/* Google Sign-In Button */}
-          <button
-            type="button"
-            onClick={() => handleSocialAuth('Google')}
-            className="w-full py-3 px-4 rounded-[6px] bg-[#011d1c] border border-[#707777]/40 text-[#ffffff] hover:border-[#cbfffc] flex items-center justify-center gap-3 transition-all text-xs font-matter"
-          >
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-            </svg>
-            <span>Continue with Google</span>
-          </button>
-
-          {/* Apple Sign-In Button */}
-          <button
-            type="button"
-            onClick={() => handleSocialAuth('Apple')}
-            className="w-full py-3 px-4 rounded-[6px] bg-[#011d1c] border border-[#707777]/40 text-[#ffffff] hover:border-[#cbfffc] flex items-center justify-center gap-3 transition-all text-xs font-matter"
-          >
-            <svg className="w-4 h-4 fill-current" viewBox="0 0 170 170">
-              <path d="M150.37 130.25c-2.45 5.66-5.35 10.87-8.71 15.66-4.58 6.53-8.33 11.05-11.22 13.56-4.48 4.12-9.28 6.23-14.42 6.35-3.69 0-8.14-1.05-13.32-3.18-5.19-2.12-9.97-3.17-14.34-3.17-4.58 0-9.49 1.05-14.75 3.17-5.26 2.13-9.5 3.24-12.74 3.35-4.35.13-9.16-1.9-14.42-6.08-3.69-3.04-7.67-7.81-11.96-14.32-6.52-9.98-11.51-21.2-14.97-33.64-3.46-12.44-5.2-24.16-5.2-35.17 0-14.15 3.49-25.75 10.47-34.8 6.98-9.05 15.69-13.68 26.13-13.9 4.36 0 9.47 1.25 15.34 3.76 5.86 2.51 9.68 3.82 11.45 3.92 1.34 0 5.4-1.42 12.18-4.26 6.78-2.84 12.39-4.04 16.82-3.6 12.63.85 22.42 5.83 29.38 14.95-10.96 6.64-16.32 15.66-16.08 27.05.25 8.92 3.63 16.33 10.15 22.24 6.52 5.91 14.17 9.28 22.95 10.11-2.45 7.18-5.21 14.18-8.28 21zM119.22 33.51c0-6.96 2.57-13.56 7.72-19.8 5.15-6.24 11.55-10.23 19.2-11.97.66 2.94.99 5.8.99 8.58 0 7.07-2.67 13.88-8.01 20.43-5.34 6.55-11.97 10.42-19.9 11.61z" />
-            </svg>
-            <span>Sign in with Apple</span>
-          </button>
-        </div>
-
-        <div className="relative flex py-2 items-center">
-          <div className="flex-grow border-t border-[#707777]/30"></div>
-          <span className="flex-shrink mx-4 text-[10px] font-matter text-[#bbc7c6] uppercase tracking-[0.12em]">OR EMAIL & PASSWORD</span>
-          <div className="flex-grow border-t border-[#707777]/30"></div>
-        </div>
-
-        {/* Email & Password Form */}
-        <form onSubmit={handleEmailAuth} className="space-y-4">
-          {authMode === 'register' && (
-            <>
-              <div>
-                <label className="block text-[11px] font-matter text-[#bbc7c6] mb-1">Full Name</label>
-                <div className="relative">
-                  <User className="w-3.5 h-3.5 absolute left-3 top-3 text-[#707777]" />
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="w-full pl-9 pr-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff] focus:outline-none focus:border-[#cbfffc]"
-                    placeholder="Enter full name"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-matter text-[#bbc7c6] mb-1">Mobile Phone (ZA)</label>
-                <div className="relative">
-                  <Phone className="w-3.5 h-3.5 absolute left-3 top-3 text-[#707777]" />
-                  <input
-                    type="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    className="w-full pl-9 pr-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff] focus:outline-none focus:border-[#cbfffc]"
-                    placeholder="+27 82 ..."
-                  />
-                </div>
-              </div>
-            </>
-          )}
+      {mode === 'signin' && (
+        <form onSubmit={handleSignInSubmit} className="card-kelp border border-[#00827c] max-w-lg mx-auto space-y-5 swift-fade-scale">
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { role: 'customer' as Role, label: 'Passenger', email: 'lerato.k@gmail.com' },
+              { role: 'driver' as Role, label: 'Driver', email: 'vivian.k@swiftmoto.co.za' },
+              { role: 'management' as Role, label: 'Dispatch', email: 'dispatch@swiftmoto.co.za' },
+            ].map((item) => (
+              <button
+                key={item.role}
+                type="button"
+                onClick={() => {
+                  setLoginRole(item.role);
+                  setLoginEmail(item.email);
+                }}
+                className={`py-2 px-2 rounded-[6px] border text-[11px] font-mono uppercase transition-colors ${
+                  loginRole === item.role
+                    ? 'bg-[#012624] border-[#cbfffc] text-[#cbfffc]'
+                    : 'bg-[#011d1c] border-[#707777]/30 text-[#bbc7c6]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
 
           <div>
-            <label className="block text-[11px] font-matter text-[#bbc7c6] mb-1">Email Address</label>
-            <div className="relative">
-              <Mail className="w-3.5 h-3.5 absolute left-3 top-3 text-[#707777]" />
+            <label className="flex items-center gap-1.5 text-xs font-matter text-[#bbc7c6] mb-1">
+              <Mail className="w-3.5 h-3.5" /> Email
+            </label>
+            <input
+              type="email"
+              required
+              value={loginEmail}
+              onChange={(e) => setLoginEmail(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+            />
+          </div>
+
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-matter text-[#bbc7c6] mb-1">
+              <Lock className="w-3.5 h-3.5" /> Password
+            </label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={loginPassword}
+              onChange={(e) => setLoginPassword(e.target.value)}
+              className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+            />
+          </div>
+
+          <button type="submit" className="w-full btn-aurora">
+            <span>Sign In</span>
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={handleGoogleSignIn}
+            className="w-full btn-kelp border border-[#707777]/40 justify-center text-xs"
+          >
+            Continue with Google
+          </button>
+        </form>
+      )}
+
+      {mode === 'passenger' && (
+        <form onSubmit={handlePassengerSubmit} className="card-kelp border border-[#00827c] space-y-5 swift-fade-scale">
+          <div className="border-b border-[#707777]/30 pb-3">
+            <h2 className="font-matter font-medium text-lg text-[#ffffff]">Automated Passenger Setup</h2>
+            <p className="text-xs font-matter text-[#bbc7c6]">
+              Creates your authenticated account, in-app wallet, 5-star rider profile, and permanent referral promo code.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Full Name</label>
+              <input
+                type="text"
+                required
+                value={paxName}
+                onChange={(e) => setPaxName(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Gender (For Women-Only Matching)</label>
+              <select
+                value={paxGender}
+                onChange={(e) => setPaxGender(e.target.value as Gender)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              >
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other / Prefer not to say</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Email (For Resend OTPs &amp; Alerts)</label>
               <input
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff] focus:outline-none focus:border-[#cbfffc]"
-                placeholder="name@example.co.za"
                 required
+                value={paxEmail}
+                onChange={(e) => setPaxEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
               />
             </div>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-matter text-[#bbc7c6] mb-1">Password</label>
-            <div className="relative">
-              <Lock className="w-3.5 h-3.5 absolute left-3 top-3 text-[#707777]" />
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Password (Min 8 chars)</label>
               <input
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 pr-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff] focus:outline-none focus:border-[#cbfffc]"
-                placeholder="••••••••"
                 required
+                minLength={8}
+                value={paxPassword}
+                onChange={(e) => setPaxPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Mobile Number</label>
+              <input
+                type="tel"
+                required
+                value={paxPhone}
+                onChange={(e) => setPaxPhone(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="flex items-center gap-1.5 text-xs font-matter text-[#edfffe] mb-1">
+                <Tag className="w-3.5 h-3.5 text-[#cbfffc]" />
+                <span>Referral Promotion Code (Optional)</span>
+              </label>
+              <input
+                type="text"
+                value={paxPromo}
+                onChange={(e) => setPaxPromo(e.target.value)}
+                placeholder="e.g. SWIFT-VIVIAN-101"
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs font-mono text-[#ffffff]"
               />
             </div>
           </div>
 
-          <button
-            type="submit"
-            className="btn-aurora w-full py-3.5 mt-2"
-          >
-            <span>{authMode === 'signin' ? `Sign In (${selectedRole.toUpperCase()})` : 'Create Account'}</span>
+          <button type="submit" className="w-full btn-aurora">
+            <span>Create &amp; Activate Passenger Account</span>
             <ArrowUpRight className="w-4 h-4" />
           </button>
         </form>
-
-        {/* Demo Portals Shortcuts */}
-        <div className="pt-4 border-t border-[#707777]/30 space-y-2">
-          <div className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#bbc7c6] text-center">
-            DIRECT DEMO INITIALIZERS:
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => handleQuickDemo('customer', 'portal-customer')}
-              className="p-2 rounded-[6px] bg-[#012624] text-[#bbc7c6] hover:text-[#ffffff] text-xs font-matter uppercase tracking-[0.08em]"
-            >
-              Customer Demo
-            </button>
-            <button
-              onClick={() => handleQuickDemo('driver', 'portal-driver')}
-              className="p-2 rounded-[6px] bg-[#012624] text-[#bbc7c6] hover:text-[#ffffff] text-xs font-matter uppercase tracking-[0.08em]"
-            >
-              Driver HUD
-            </button>
-            <button
-              onClick={() => handleQuickDemo('business', 'portal-business')}
-              className="p-2 rounded-[6px] bg-[#012624] text-[#bbc7c6] hover:text-[#ffffff] text-xs font-matter uppercase tracking-[0.08em]"
-            >
-              Merchant B2B
-            </button>
-            <button
-              onClick={() => handleQuickDemo('management', 'portal-management')}
-              className="p-2 rounded-[6px] bg-[#012624] text-[#bbc7c6] hover:text-[#ffffff] text-xs font-matter uppercase tracking-[0.08em]"
-            >
-              Dispatch Radar
-            </button>
-          </div>
-        </div>
-
-      </div>
-
-      {/* MFA Verification Modal */}
-      {showMfaModal && (
-        <div className="fixed inset-0 bg-[#012624]/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="card-kelp max-w-sm w-full p-6 space-y-5 border border-[#cbfffc]/40">
-            <div className="text-center space-y-2">
-              <ShieldCheck className="w-8 h-8 text-[#cbfffc] mx-auto" />
-              <h3 className="text-lg font-matter font-medium text-[#ffffff]">Multi-Factor Authentication</h3>
-              <p className="text-xs text-[#bbc7c6]">
-                Mandatory MFA required for <strong className="text-[#ffffff]">{pendingRole.toUpperCase()}</strong> access. Enter the 6-digit TOTP authenticator code.
-              </p>
-            </div>
-
-            <form onSubmit={handleVerifyMfa} className="space-y-4">
-              <div>
-                <input
-                  type="text"
-                  maxLength={6}
-                  value={mfaCode}
-                  onChange={(e) => setMfaCode(e.target.value)}
-                  placeholder="482910"
-                  className="w-full text-center tracking-[0.3em] font-mono text-lg py-3 bg-[#012624] border border-[#707777]/50 rounded-[6px] text-[#ffffff] focus:outline-none focus:border-[#cbfffc]"
-                  autoFocus
-                />
-                <p className="text-[10px] text-center text-[#707777] mt-1.5 font-matter">
-                  Demo code: <span className="text-[#cbfffc]">482910</span>
-                </p>
-              </div>
-
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowMfaModal(false)}
-                  className="flex-1 py-2.5 rounded-[6px] bg-[#011d1c] text-[#bbc7c6] text-xs font-matter"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="flex-1 btn-aurora py-2.5 text-xs"
-                >
-                  <span>Verify Code</span>
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
+      {mode === 'driver' && (
+        <form onSubmit={handleDriverSubmit} className="card-kelp border border-[#00827c] space-y-5 swift-fade-scale">
+          <div className="border-b border-[#707777]/30 pb-3">
+            <h2 className="font-matter font-medium text-lg text-[#ffffff]">Automated Driver Setup</h2>
+            <p className="text-xs font-matter text-[#bbc7c6]">
+              Passengers review your profile photo, comfort tier, and 5-star rating before paying into your account.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Full Name (Used in Greetings)</label>
+              <input
+                type="text"
+                required
+                value={drvName}
+                onChange={(e) => setDrvName(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Driver Gender</label>
+              <select
+                value={drvGender}
+                onChange={(e) => setDrvGender(e.target.value as Gender)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              >
+                <option value="female">Female</option>
+                <option value="male">Male</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Email</label>
+              <input
+                type="email"
+                required
+                value={drvEmail}
+                onChange={(e) => setDrvEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Password (Min 8 chars)</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                value={drvPassword}
+                onChange={(e) => setDrvPassword(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Mobile Number</label>
+              <input
+                type="tel"
+                required
+                value={drvPhone}
+                onChange={(e) => setDrvPhone(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Car Make &amp; Model</label>
+              <input
+                type="text"
+                required
+                value={carModel}
+                onChange={(e) => setCarModel(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Number Plate</label>
+              <input
+                type="text"
+                required
+                value={plateNumber}
+                onChange={(e) => setPlateNumber(e.target.value)}
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs font-mono text-[#ffffff]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-matter text-[#bbc7c6] mb-1">Referral Code (Optional)</label>
+              <input
+                type="text"
+                value={drvPromo}
+                onChange={(e) => setDrvPromo(e.target.value)}
+                placeholder="Optional referral code"
+                className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs font-mono text-[#ffffff]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-matter text-[#bbc7c6]">Driver Profile Photo (Visible to Passengers)</label>
+            <div className="flex items-center gap-3">
+              {AVATAR_PRESETS.map((url, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setDrvAvatar(url)}
+                  className={`w-12 h-12 rounded-[8px] overflow-hidden border-2 transition-all ${
+                    drvAvatar === url ? 'border-[#cbfffc] scale-105' : 'border-[#707777]/40 opacity-70'
+                  }`}
+                >
+                  <img src={url} alt={`Driver avatar ${idx + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="flex items-center gap-1.5 text-xs font-matter text-[#edfffe]">
+              <Sparkles className="w-3.5 h-3.5 text-[#fde9ff]" />
+              <span>Car Comfort Tier (Sets Your Ride Pricing Multiplier)</span>
+            </label>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              {[
+                { id: 'standard', title: 'Standard', desc: '1.0x Base Fare' },
+                { id: 'comfort', title: 'Comfort AC', desc: '1.35x Fare' },
+                { id: 'top_rated', title: 'Top-Rated Exec', desc: '1.75x Fare' },
+              ].map((tier) => (
+                <button
+                  key={tier.id}
+                  type="button"
+                  onClick={() => setComfortTier(tier.id as CarComfortTier)}
+                  className={`p-3 rounded-[8px] border text-left transition-colors ${
+                    comfortTier === tier.id
+                      ? 'bg-[#012624] border-[#cbfffc] text-[#ffffff]'
+                      : 'bg-[#011d1c] border-[#707777]/30 text-[#bbc7c6]'
+                  }`}
+                >
+                  <div className="text-xs font-matter font-medium">{tier.title}</div>
+                  <div className="text-[10px] font-mono text-[#cbfffc]">{tier.desc}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {drvGender === 'female' && (
+            <label className="flex items-center justify-between p-4 rounded-[8px] bg-[#011d1c] border border-[#00827c] cursor-pointer">
+              <div className="space-y-0.5 pr-4">
+                <div className="flex items-center gap-2 text-xs font-matter font-medium text-[#cbfffc]">
+                  <ShieldCheck className="w-4 h-4" />
+                  <span>Women-Only Driving Mode</span>
+                </div>
+                <p className="text-[11px] font-matter text-[#bbc7c6]">
+                  Only women passengers can request you. You can reject any male or male companion, or name your own price.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={womenOnlyMode}
+                onChange={(e) => setWomenOnlyMode(e.target.checked)}
+                className="w-4 h-4 accent-[#00827c]"
+              />
+            </label>
+          )}
+
+          <button type="submit" className="w-full btn-aurora">
+            <span>Create Driver Account &amp; Verify MFA</span>
+            <ArrowUpRight className="w-4 h-4" />
+          </button>
+        </form>
+      )}
+
+      {/* 6-Digit MFA OTP Verification Modal */}
+      {showMfaModal && (
+        <div className="fixed inset-0 bg-[#011d1c]/90 backdrop-blur-md z-[1200] flex items-center justify-center p-4">
+          <form
+            onSubmit={handleVerifyMfa}
+            className="swift-slide-up card-kelp border border-[#00827c] max-w-sm w-full p-6 space-y-4"
+          >
+            <div className="eyebrow-label text-[#edfffe]">MFA VERIFICATION</div>
+            <h3 className="font-matter font-medium text-lg text-[#ffffff]">
+              Enter 6-Digit Verification OTP
+            </h3>
+            <p className="text-xs font-matter text-[#bbc7c6]">
+              Enter the OTP sent via Resend email (or demo code <strong className="font-mono text-[#cbfffc]">482910</strong>).
+            </p>
+            <input
+              type="text"
+              required
+              maxLength={6}
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              placeholder="6-digit OTP"
+              className="w-full px-4 py-3 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-center font-mono text-lg tracking-widest text-[#ffffff]"
+            />
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowMfaModal(false)}
+                className="flex-1 btn-kelp"
+              >
+                Cancel
+              </button>
+              <button type="submit" className="flex-1 btn-aurora">
+                Verify &amp; Unlock
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 };

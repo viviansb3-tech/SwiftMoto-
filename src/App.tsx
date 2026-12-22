@@ -22,10 +22,20 @@ import { DriverPortal } from './pages/portals/DriverPortal';
 import { BusinessPortal } from './pages/portals/BusinessPortal';
 import { ManagementPortal } from './pages/portals/ManagementPortal';
 
-import { X } from 'lucide-react';
+import { SwiftMotoNotificationCenter } from './components/common/SwiftMotoNotificationCenter';
+import { EncryptedCallModal } from './components/common/EncryptedCallModal';
+import { ShieldCheck, ArrowUpRight } from 'lucide-react';
 
 export const MainContent: React.FC = () => {
-  const { currentTab, toasts, removeToast } = useApp();
+  const {
+    currentTab,
+    setCurrentTab,
+    isAuthenticated,
+    authUser,
+    activeCall,
+    acceptEncryptedCall,
+    endEncryptedCall
+  } = useApp();
 
   // Scroll to top on view change
   useEffect(() => {
@@ -57,12 +67,63 @@ export const MainContent: React.FC = () => {
       case 'signin':
         return <SignInPage />;
       case 'portal-customer':
+        if (!isAuthenticated) {
+          return (
+            <div className="max-w-lg mx-auto px-6 py-20">
+              <div className="card-kelp border border-[#00827c] text-center space-y-4">
+                <ShieldCheck className="w-10 h-10 text-[#cbfffc] mx-auto" />
+                <h2 className="font-matter font-medium text-2xl text-[#ffffff]">Passenger Authentication Required</h2>
+                <p className="text-xs font-matter text-[#bbc7c6]">
+                  Please sign in or complete automated Passenger Setup to access your wallet, referral promo link, and rides.
+                </p>
+                <button type="button" onClick={() => setCurrentTab('signin')} className="btn-aurora mx-auto">
+                  <span>Sign In / Setup</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        }
         return <CustomerPortal />;
       case 'portal-driver':
+        if (!isAuthenticated || !authUser?.mfaVerified) {
+          return (
+            <div className="max-w-lg mx-auto px-6 py-20">
+              <div className="card-kelp border border-[#00827c] text-center space-y-4">
+                <ShieldCheck className="w-10 h-10 text-[#cbfffc] mx-auto" />
+                <h2 className="font-matter font-medium text-2xl text-[#ffffff]">Driver Authentication &amp; MFA Required</h2>
+                <p className="text-xs font-matter text-[#bbc7c6]">
+                  Sign in with your Driver account and verify your 6-digit OTP to access the Driver Cockpit.
+                </p>
+                <button type="button" onClick={() => setCurrentTab('signin')} className="btn-aurora mx-auto">
+                  <span>Driver Sign In / Setup</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        }
         return <DriverPortal />;
       case 'portal-business':
         return <BusinessPortal />;
       case 'portal-management':
+        if (!isAuthenticated || !authUser?.mfaVerified) {
+          return (
+            <div className="max-w-lg mx-auto px-6 py-20">
+              <div className="card-kelp border border-[#00827c] text-center space-y-4">
+                <ShieldCheck className="w-10 h-10 text-[#cbfffc] mx-auto" />
+                <h2 className="font-matter font-medium text-2xl text-[#ffffff]">Dispatch Admin MFA Required</h2>
+                <p className="text-xs font-matter text-[#bbc7c6]">
+                  Management routes are protected. Sign in and complete MFA verification to continue.
+                </p>
+                <button type="button" onClick={() => setCurrentTab('signin')} className="btn-aurora mx-auto">
+                  <span>Admin Sign In</span>
+                  <ArrowUpRight className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+          );
+        }
         return <ManagementPortal />;
       default:
         return <HomePage />;
@@ -72,35 +133,19 @@ export const MainContent: React.FC = () => {
   return (
     <div className="min-h-screen flex flex-col justify-between relative bg-[#012624] text-[#ffffff]">
       
-      {/* Toast Notification Container */}
-      <div className="fixed top-24 right-4 sm:right-10 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
-        {toasts.map((t) => (
-          <div
-            key={t.id}
-            className={`pointer-events-auto p-4 rounded-[6px] border bg-[#003734] flex items-start justify-between gap-3 text-xs font-matter ${
-              t.type === 'success' ? 'text-[#cbfffc] border-[#00827c]' :
-              t.type === 'warning' ? 'text-[#fde9ff] border-[#707777]' :
-              t.type === 'error' ? 'text-[#fde9ff] border-rose-800' :
-              'text-[#ffffff] border-[#707777]/40'
-            }`}
-          >
-            <div className="flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#cbfffc] flex-shrink-0"></span>
-              <span className="leading-snug">{t.message}</span>
-            </div>
-            <button
-              onClick={() => removeToast(t.id)}
-              className="text-[#bbc7c6] hover:text-[#ffffff] transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ))}
-      </div>
+      {/* SwiftMoto Slide-In Notification Center */}
+      <SwiftMotoNotificationCenter />
+
+      {/* Encrypted Online Call Modal */}
+      <EncryptedCallModal
+        session={activeCall}
+        onAccept={acceptEncryptedCall}
+        onEnd={endEncryptedCall}
+      />
 
       <div>
         <Navbar />
-        <main className="w-full">
+        <main key={currentTab} className="w-full swift-page-enter">
           {renderCurrentView()}
         </main>
       </div>

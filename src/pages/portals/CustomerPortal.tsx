@@ -1,11 +1,25 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
-import { ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight, Copy, Tag, Wallet } from 'lucide-react';
+import { StarRatingBadge } from '../../components/common/StarRatingBadge';
 
 export const CustomerPortal: React.FC = () => {
-  const { orders, setSelectedTrackingId, setCurrentTab, showToast } = useApp();
+  const {
+    orders,
+    passengerProfile,
+    applyReferralCode,
+    setSelectedTrackingId,
+    setCurrentTab,
+    showToast
+  } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<'orders' | 'addresses' | 'rewards' | 'receipts'>('orders');
+  const [promoInput, setPromoInput] = useState('');
+
+  const referralUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?ref=${passengerProfile.referralCode}`
+      : `https://swiftmoto.co.za/?ref=${passengerProfile.referralCode}`;
 
   const savedAddresses = [
     { id: '1', label: 'Primary Residence', address: '24 Paul Roux Ave, Dan Pienaar', isDefault: true },
@@ -28,17 +42,18 @@ export const CustomerPortal: React.FC = () => {
       <div className="card-kelp flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <div className="w-14 h-14 rounded-[6px] bg-[#012624] border border-[#cbfffc] text-[#ffffff] flex items-center justify-center font-matter font-medium text-xl">
-            LK
+            {passengerProfile.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="font-matter font-medium text-2xl text-[#ffffff]">Lerato Khumalo</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-matter font-medium text-2xl text-[#ffffff]">{passengerProfile.name}</h1>
               <span className="bg-[#012624] text-[#cbfffc] border border-[#00827c] text-[10px] font-matter uppercase tracking-[0.12em] px-2 py-0.5 rounded-[4px]">
-                SWIFTVIP
+                {passengerProfile.gender.toUpperCase()} PASSENGER
               </span>
+              <StarRatingBadge rating={passengerProfile.rating} />
             </div>
             <p className="text-xs font-matter text-[#bbc7c6] mt-0.5 font-mono">
-              lerato.k@gmail.com • +27 84 555 1920 • Universitas, Bloemfontein
+              {passengerProfile.email} • {passengerProfile.phone} • Promo: {passengerProfile.referralCode}
             </p>
           </div>
         </div>
@@ -47,9 +62,57 @@ export const CustomerPortal: React.FC = () => {
           onClick={() => setCurrentTab('order-wizard')}
           className="btn-aurora"
         >
-          <span>New Dispatch Order</span>
+          <span>Book a Taxi</span>
           <ArrowUpRight className="w-4 h-4" />
         </button>
+      </div>
+
+      {/* Permanent Profile Referral Promotion Card */}
+      <div className="card-deep border border-[#00827c]/60 p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2 text-xs font-matter uppercase tracking-[0.12em] text-[#cbfffc]">
+            <Tag className="w-3.5 h-3.5" />
+            <span>Your Permanent Referral Promotion Link</span>
+          </div>
+          <p className="text-xs font-matter text-[#bbc7c6]">
+            Share your link or code <strong className="text-[#ffffff] font-mono">{passengerProfile.referralCode}</strong> — friends get +150 pts when they sign up and you earn SwiftRewards!
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(referralUrl);
+              showToast(`Referral link copied (${passengerProfile.referralCode})!`, 'success', {
+                title: 'SwiftMoto Promo',
+              });
+            }}
+            className="btn-aurora !py-2 !px-3.5 text-xs"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            <span>Copy Referral Link</span>
+          </button>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (applyReferralCode(promoInput)) setPromoInput('');
+            }}
+            className="flex gap-1.5"
+          >
+            <input
+              type="text"
+              value={promoInput}
+              onChange={(e) => setPromoInput(e.target.value)}
+              placeholder="Apply promo code..."
+              className="w-36 px-3 py-2 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs font-mono text-[#ffffff]"
+            />
+            <button type="submit" className="btn-kelp !py-2 !px-3 text-xs border border-[#00827c]">
+              Apply
+            </button>
+          </form>
+        </div>
       </div>
 
       {/* Metrics Row */}
@@ -64,11 +127,13 @@ export const CustomerPortal: React.FC = () => {
         </div>
         <div className="card-deep p-5">
           <div className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#edfffe]">Rewards Points</div>
-          <div className="text-3xl font-matter font-medium text-[#cbfffc] tracking-[-0.04em] mt-1">480 pts</div>
+          <div className="text-3xl font-matter font-medium text-[#cbfffc] tracking-[-0.04em] mt-1">{passengerProfile.rewardPoints} pts</div>
         </div>
         <div className="card-deep p-5">
-          <div className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#edfffe]">Subscription Savings</div>
-          <div className="text-3xl font-matter font-medium text-[#ffffff] tracking-[-0.04em] mt-1">R182</div>
+          <div className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#edfffe] flex items-center gap-1">
+            <Wallet className="w-3 h-3" /> In-App Wallet
+          </div>
+          <div className="text-3xl font-matter font-medium text-[#ffffff] tracking-[-0.04em] mt-1">R{passengerProfile.walletBalanceZar}</div>
         </div>
       </div>
 

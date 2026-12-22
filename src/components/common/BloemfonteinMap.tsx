@@ -23,6 +23,7 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const layerGroupRef = useRef<L.LayerGroup | null>(null);
+  const fittedOrderIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!mapContainerRef.current) return;
@@ -38,10 +39,9 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
         attributionControl: false
       });
 
-      // CartoDB Dark Matter tiles matching Abyssal Teal
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+      // OpenStreetMap tiles styled for Abyssal Teal (no API key watermark)
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
-        subdomains: 'abcd',
       }).addTo(map);
 
       const layerGroup = L.layerGroup().addTo(map);
@@ -63,6 +63,10 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
     // 1. Suburb zones & hubs
     if (showAllSuburbs) {
       BLOEM_SUBURBS.forEach(sub => {
+        const isOrderEndpoint =
+          activeOrder &&
+          (sub.name.toLowerCase() === activeOrder.pickupSuburb.toLowerCase() ||
+            sub.name.toLowerCase() === activeOrder.deliverySuburb.toLowerCase());
         const isSelected = selectedSuburb && sub.name.toLowerCase() === selectedSuburb.toLowerCase();
 
         const circle = L.circle([sub.lat, sub.lng], {
@@ -73,6 +77,9 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
           weight: isSelected ? 2 : 1
         });
         circle.addTo(layerGroup);
+
+        // Skip generic suburb label when Pickup/Drop-off pin is rendered there
+        if (isOrderEndpoint) return;
 
         const suburbIcon = L.divIcon({
           className: 'custom-suburb-pin',
@@ -135,13 +142,13 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
       const pickupSub = BLOEM_SUBURBS.find(s => s.name.toLowerCase() === activeOrder.pickupSuburb.toLowerCase()) || BLOEM_SUBURBS[0];
       const deliverySub = BLOEM_SUBURBS.find(s => s.name.toLowerCase() === activeOrder.deliverySuburb.toLowerCase()) || BLOEM_SUBURBS[1];
 
-      // Pickup Pin
+      // Pickup Pin (offset cleanly above live rider badge so they never overlap)
       const pickupIcon = L.divIcon({
         className: 'custom-pickup-pin',
         html: `
-          <div class="flex flex-col items-center -translate-x-1/2 -translate-y-full">
-            <div class="bg-[#00827c] text-[#ffffff] text-[10px] font-matter px-2 py-0.5 rounded-[4px] uppercase tracking-[0.08em] font-medium">
-              Pickup
+          <div class="flex flex-col items-center -translate-x-1/2 -translate-y-12">
+            <div class="bg-[#00827c] text-[#ffffff] text-[10px] font-matter px-2 py-0.5 rounded-[4px] uppercase tracking-[0.08em] font-medium whitespace-nowrap">
+              Pickup • ${pickupSub.name}
             </div>
           </div>
         `,
@@ -154,9 +161,9 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
       const dropoffIcon = L.divIcon({
         className: 'custom-dropoff-pin',
         html: `
-          <div class="flex flex-col items-center -translate-x-1/2 -translate-y-full">
-            <div class="bg-[#cbfffc] text-[#012624] text-[10px] font-matter px-2 py-0.5 rounded-[4px] uppercase tracking-[0.08em] font-medium">
-              Drop-off
+          <div class="flex flex-col items-center -translate-x-1/2 -translate-y-12">
+            <div class="bg-[#cbfffc] text-[#012624] text-[10px] font-matter px-2 py-0.5 rounded-[4px] uppercase tracking-[0.08em] font-medium whitespace-nowrap">
+              Drop-off • ${deliverySub.name}
             </div>
           </div>
         `,
@@ -165,21 +172,65 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
       });
       L.marker([deliverySub.lat, deliverySub.lng], { icon: dropoffIcon }).addTo(layerGroup);
 
-      // Live Rider
-      if (activeOrder.currentLocation) {
-        const liveRiderIcon = L.divIcon({
+      // Live Passenger GPS Beacon (distinct Lavender Phosphor ring)
+      if (activeOrder.passengerLocation) {
+        const paxFirst = (activeOrder.customerName || 'Passenger').split(' ')[0];
+        const livePaxIcon = L.divIcon({
           className: 'custom-live-rider',
           html: `
             <div class="relative flex items-center justify-center -translate-x-1/2 -translate-y-1/2">
-              <div class="w-9 h-9 rounded-[6px] bg-[#00827c] border-2 border-[#ffffff] text-[#ffffff] flex items-center justify-center">
-                <span class="text-xs">🏍</span>
+              <span class="swift-beacon-ring absolute w-11 h-11 rounded-full bg-[#fde9ff]/30 border border-[#fde9ff]/60"></span>
+              <div class="relative w-8 h-8 rounded-[8px] bg-[#011d1c] border-2 border-[#fde9ff] text-[#fde9ff] flex items-center justify-center">
+                <span class="text-[10px] font-mono font-medium">PAX</span>
+              </div>
+              <div class="absolute -bottom-5 bg-[#011d1c] border border-[#fde9ff]/60 text-[#fde9ff] text-[9px] px-1.5 py-0.5 rounded-[4px] font-mono whitespace-nowrap">
+                PAX • ${paxFirst}
               </div>
             </div>
           `,
           iconSize: [0, 0],
           iconAnchor: [0, 0]
         });
-        L.marker([activeOrder.currentLocation.lat, activeOrder.currentLocation.lng], { icon: liveRiderIcon }).addTo(layerGroup);
+        const paxMarker = L.marker([activeOrder.passengerLocation.lat, activeOrder.passengerLocation.lng], { icon: livePaxIcon });
+        paxMarker.bindPopup(`
+          <div class="p-3 font-matter bg-[#011d1c] text-[#ffffff] rounded-[8px] border border-[#fde9ff]/60">
+            <div class="font-medium text-[#fde9ff] text-xs uppercase tracking-wider">Live Passenger GPS</div>
+            <div class="text-sm font-medium text-[#ffffff] mt-1">${activeOrder.customerName}</div>
+            <div class="text-[10px] font-mono text-[#edfffe] mt-1">${activeOrder.passengerLocation.lat.toFixed(5)}, ${activeOrder.passengerLocation.lng.toFixed(5)}</div>
+          </div>
+        `);
+        paxMarker.addTo(layerGroup);
+      }
+
+      // Live Rider with pulsing GPS beacon
+      if (activeOrder.currentLocation) {
+        const riderLabel = (activeOrder.assignedDriverName || 'SwiftMoto Rider').split(' ')[0];
+        const liveRiderIcon = L.divIcon({
+          className: 'custom-live-rider',
+          html: `
+            <div class="relative flex items-center justify-center -translate-x-1/2 -translate-y-1/2">
+              <span class="swift-beacon-ring absolute w-12 h-12 rounded-full bg-[#cbfffc]/35 border border-[#cbfffc]/60"></span>
+              <div class="relative w-9 h-9 rounded-[8px] bg-[#00827c] border-2 border-[#ffffff] text-[#ffffff] flex items-center justify-center">
+                <span class="text-xs font-mono font-medium">SM</span>
+              </div>
+              <div class="absolute -bottom-5 bg-[#011d1c] border border-[#cbfffc]/60 text-[#cbfffc] text-[9px] px-1.5 py-0.5 rounded-[4px] font-mono whitespace-nowrap">
+                LIVE • ${riderLabel}
+              </div>
+            </div>
+          `,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        const liveMarker = L.marker([activeOrder.currentLocation.lat, activeOrder.currentLocation.lng], { icon: liveRiderIcon });
+        liveMarker.bindPopup(`
+          <div class="p-3 font-matter bg-[#011d1c] text-[#ffffff] rounded-[8px] border border-[#00827c]">
+            <div class="font-medium text-[#cbfffc] text-xs uppercase tracking-wider">Live Rider Telemetry</div>
+            <div class="text-sm font-medium text-[#ffffff] mt-1">${activeOrder.assignedDriverName || 'SwiftMoto Rider'}</div>
+            <div class="text-[11px] font-mono text-[#bbc7c6] mt-0.5">${activeOrder.riderBikeReg || 'FS-MOTO'} • ETA ~${activeOrder.etaMinutes}m</div>
+            <div class="text-[10px] font-mono text-[#edfffe] mt-1">${activeOrder.currentLocation.lat.toFixed(5)}, ${activeOrder.currentLocation.lng.toFixed(5)}</div>
+          </div>
+        `);
+        liveMarker.addTo(layerGroup);
 
         const routePoints: [number, number][] = [
           [pickupSub.lat, pickupSub.lng],
@@ -196,8 +247,11 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
         });
         polyline.addTo(layerGroup);
 
-        const bounds = L.latLngBounds(routePoints);
-        map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14 });
+        if (fittedOrderIdRef.current !== activeOrder.id) {
+          const bounds = L.latLngBounds(routePoints);
+          map.fitBounds(bounds, { padding: [60, 60], maxZoom: 14 });
+          fittedOrderIdRef.current = activeOrder.id;
+        }
       }
     } else if (selectedSuburb) {
       const sub = BLOEM_SUBURBS.find(s => s.name.toLowerCase() === selectedSuburb.toLowerCase());

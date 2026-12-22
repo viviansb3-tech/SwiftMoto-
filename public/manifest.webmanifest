@@ -1,0 +1,20 @@
+{
+  "name": "SwiftMoto Express",
+  "short_name": "SwiftMoto",
+  "description": "Rapid on-demand motorcycle courier and encrypted dispatch terminal across Bloemfontein.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#012624",
+  "background_color": "#012624",
+  "categories": ["business", "navigation", "utilities"],
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

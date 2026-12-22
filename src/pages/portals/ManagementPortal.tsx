@@ -12,6 +12,8 @@ export const ManagementPortal: React.FC = () => {
     assignDriverToOrder, 
     updateOrderStatus,
     driverApplications,
+    flagDriverActivity,
+    reinstateDriver,
     showToast 
   } = useApp();
 
@@ -207,18 +209,37 @@ export const ManagementPortal: React.FC = () => {
                   </div>
                   <div className="flex justify-between">
                     <span>Rating:</span>
-                    <span className="text-[#fde9ff]">★ {drv.rating}</span>
+                    <span className="text-[#fde9ff]">★ {drv.rating} / 5</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Account:</span>
+                    <span className={drv.accountStatus === 'suspended_under_review' ? 'text-rose-400 font-mono' : 'text-[#cbfffc] font-mono'}>
+                      {(drv.accountStatus || 'active').replace(/_/g, ' ').toUpperCase()}
+                    </span>
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-[#707777]/20 flex justify-between items-center text-xs">
+                <div className="pt-2 border-t border-[#707777]/20 flex justify-between items-center gap-2 text-xs">
                   <span className="font-mono text-[#fde9ff]">R{drv.earningsToday} today</span>
-                  <a
-                    href={`tel:${drv.phone}`}
-                    className="text-[#cbfffc] hover:underline"
-                  >
-                    Call
-                  </a>
+                  {drv.accountStatus === 'suspended_under_review' ? (
+                    <button
+                      type="button"
+                      onClick={() => reinstateDriver(drv.id)}
+                      className="px-2.5 py-1 rounded-[4px] bg-[#00827c] text-[#ffffff] text-[10px] font-mono uppercase"
+                    >
+                      Reinstate
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        flagDriverActivity(drv.id, 'Manual compliance review', 'warning', 'Management', true)
+                      }
+                      className="px-2.5 py-1 rounded-[4px] bg-rose-900/70 text-[#fde9ff] text-[10px] font-mono uppercase"
+                    >
+                      Suspend
+                    </button>
+                  )}
                 </div>
               </div>
             ))}

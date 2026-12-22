@@ -8,9 +8,8 @@ export const RoleSwitcher: React.FC = () => {
 
   const roles: { role: Role; label: string; icon: any; targetTab: string }[] = [
     { role: 'guest', label: 'Public', icon: Globe, targetTab: 'home' },
-    { role: 'customer', label: 'Customer', icon: Users, targetTab: 'portal-customer' },
-    { role: 'driver', label: 'Driver HUD', icon: Bike, targetTab: 'portal-driver' },
-    { role: 'business', label: 'Merchant', icon: Briefcase, targetTab: 'portal-business' },
+    { role: 'customer', label: 'Passenger', icon: Users, targetTab: 'portal-customer' },
+    { role: 'driver', label: 'Driver', icon: Bike, targetTab: 'portal-driver' },
     { role: 'management', label: 'Dispatch', icon: ShieldAlert, targetTab: 'portal-management' },
   ];
 
@@ -20,8 +19,8 @@ export const RoleSwitcher: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#003734] border border-[#707777]/30 px-2 py-1 rounded-[6px] flex items-center gap-1 text-xs">
-      <span className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#bbc7c6] px-1.5 hidden sm:inline">
+    <div className="bg-[#003734] border border-[#707777]/30 px-1.5 py-1 rounded-[6px] flex items-center gap-1 text-xs flex-shrink-0">
+      <span className="text-[10px] font-matter uppercase tracking-[0.12em] text-[#bbc7c6] px-1.5 hidden 2xl:inline whitespace-nowrap">
         PORTAL:
       </span>
       <div className="flex items-center gap-1">
@@ -32,15 +31,15 @@ export const RoleSwitcher: React.FC = () => {
             <button
               key={item.role}
               onClick={() => handleRoleSelect(item.role, item.targetTab)}
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] text-[11px] font-matter tracking-[0.05em] uppercase transition-colors ${
+              className={`flex items-center gap-1 px-2 py-1 rounded-[6px] text-[11px] font-matter tracking-[0.04em] uppercase whitespace-nowrap transition-colors ${
                 isActive
                   ? 'bg-[linear-gradient(90deg,rgb(203,255,252)_0%,rgb(237,255,254)_26.25%,rgb(255,253,250)_47.57%,rgb(250,209,255)_88.96%)] text-[#012624] font-medium'
                   : 'text-[#bbc7c6] hover:text-[#ffffff] hover:bg-[#012624]'
               }`}
               title={`Switch to ${item.label}`}
             >
-              <Icon className="w-3 h-3" />
-              <span className="hidden md:inline">{item.label}</span>
+              <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+              <span className="hidden 2xl:inline">{item.label}</span>
             </button>
           );
         })}

@@ -27,6 +27,23 @@ export type PaymentMethod =
 
 export type Role = 'guest' | 'customer' | 'driver' | 'business' | 'management';
 
+export type Gender = 'female' | 'male' | 'other';
+export type CarComfortTier = 'standard' | 'comfort' | 'top_rated';
+
+export interface PassengerProfile {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  gender: Gender;
+  rating: number;
+  totalRides: number;
+  referralCode: string;
+  referredByCode?: string;
+  rewardPoints: number;
+  walletBalanceZar: number;
+}
+
 export interface BloemSuburb {
   id: string;
   name: string;
@@ -46,12 +63,55 @@ export interface ProofOfDelivery {
   notes?: string;
 }
 
+export interface OrderMessage {
+  id: string;
+  senderName: string;
+  senderRole: 'driver' | 'passenger' | 'system';
+  text: string;
+  sentAt: string;
+  emailedViaResend?: boolean;
+}
+
+export interface FareAdjustmentRequest {
+  additionalZar: number;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt: string;
+}
+
+export interface DriverFlagReport {
+  id: string;
+  reason: string;
+  severity: 'warning' | 'critical';
+  reportedBy: string;
+  timestamp: string;
+  resolved: boolean;
+}
+
 export interface Order {
   id: string;
   trackingNumber: string;
   customerName: string;
   customerPhone: string;
   customerEmail: string;
+  customerRatingAvg?: number;
+  customerTotalTrips?: number;
+  passengerCount?: number;
+  passengerGender?: Gender;
+  hasMaleCompanion?: boolean;
+  comfortTierRequested?: CarComfortTier;
+  paidToDriverAccount?: boolean;
+  driverProfileApprovedByPassenger?: boolean;
+  communicationDeadlineAt?: number;
+  lastDriverMessageAt?: number;
+  lastPassengerReplyAt?: number;
+  cancellationReason?: string;
+  autoReassignedFromDriverId?: string;
+  driverDecision?: 'pending' | 'accepted' | 'declined' | 'fare_requested';
+  fareAdjustmentRequest?: FareAdjustmentRequest;
+  pickupOtp?: string;
+  otpVerified?: boolean;
+  messages?: OrderMessage[];
   
   pickupAddress: string;
   pickupSuburb: string;
@@ -88,6 +148,7 @@ export interface Order {
   riderBikeReg?: string;
   
   currentLocation?: { lat: number; lng: number };
+  passengerLocation?: { lat: number; lng: number; updatedAt?: string };
   etaMinutes: number;
   createdAt: string;
   deliveredAt?: string;
@@ -95,6 +156,7 @@ export interface Order {
   proofOfDelivery?: ProofOfDelivery;
   customerRating?: number;
   customerReview?: string;
+  driverRatedCustomer?: number;
 }
 
 export interface Driver {
@@ -115,6 +177,17 @@ export interface Driver {
   currentOrderId?: string;
   preTripInspectionPassed: boolean;
   batteryLevel?: number;
+  accountStatus?: 'active' | 'flagged' | 'suspended_under_review';
+  flagReports?: DriverFlagReport[];
+  declineCount?: number;
+  gender?: Gender;
+  womenOnlyMode?: boolean;
+  carModel?: string;
+  carComfortTier?: CarComfortTier;
+  comfortRating?: number;
+  accountBalanceZar?: number;
+  referralCode?: string;
+  midPickupCancelCount?: number;
 }
 
 export interface BusinessPartner {

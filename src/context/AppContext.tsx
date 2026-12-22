@@ -247,9 +247,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const [currentDriverId, setCurrentDriverId] = useState<string>('drv-101');
   const [passengerProfile, setPassengerProfile] = useState<PassengerProfile>(() => {
-    const saved = localStorage.getItem('swiftmoto_passenger_profile');
-    if (saved) return JSON.parse(saved);
-    return {
+    const defaults: PassengerProfile = {
       id: 'pax-101',
       name: 'Lerato Khumalo',
       email: 'lerato.k@gmail.com',
@@ -280,6 +278,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         },
       ],
     };
+    try {
+      const saved = localStorage.getItem('swiftmoto_passenger_profile');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...defaults,
+          ...parsed,
+          avatar: parsed.avatar || defaults.avatar,
+          reviews: parsed.reviews?.length ? parsed.reviews : defaults.reviews,
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return defaults;
   });
   const [userLocation, setUserLocation] = useState<LiveGeoState>({
     lat: BLOEMFONTEIN_CENTER.lat,

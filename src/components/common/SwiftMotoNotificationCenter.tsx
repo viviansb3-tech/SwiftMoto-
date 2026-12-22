@@ -27,7 +27,7 @@ export const SwiftMotoNotificationCenter: React.FC = () => {
     <div
       aria-live="polite"
       aria-label="SwiftMoto Notifications"
-      className="fixed top-24 right-4 sm:right-8 z-[1200] flex flex-col gap-3 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
+      className="fixed bottom-24 right-4 sm:right-6 z-[1200] flex flex-col gap-3 max-w-sm w-[calc(100vw-2rem)] pointer-events-none"
     >
       {notificationPermission === 'default' && toasts.length === 0 && (
         <div className="pointer-events-auto swift-slide-in-right p-3.5 rounded-[10px] border border-[#00827c]/60 bg-[#011d1c]/95 backdrop-blur-md flex items-center justify-between gap-3">

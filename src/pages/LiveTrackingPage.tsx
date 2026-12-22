@@ -313,7 +313,7 @@ export const LiveTrackingPage: React.FC = () => {
                           <StarRatingBadge rating={assignedDriver?.rating ?? 4.9} />
                         </div>
                         <div className="text-[10px] text-[#bbc7c6] font-mono">
-                          {assignedDriver?.carModel || currentOrder.riderBikeReg} •{' '}
+                          {assignedDriver?.carModel || 'SwiftMoto Comfort Taxi'} •{' '}
                           {(assignedDriver?.carComfortTier || 'standard').replace('_', ' ').toUpperCase()}
                         </div>
                         <div className="text-[10px] text-[#cbfffc] font-mono">

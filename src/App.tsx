@@ -1,7 +1,8 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useApp } from './context/AppContext';
 import { Navbar } from './components/layout/Navbar';
-import { Footer } from './components/layout/Footer';
+import { FloatingBottomNav } from './components/layout/FloatingBottomNav';
+import { WebsiteDownloadGate } from './components/layout/WebsiteDownloadGate';
 
 // Pages
 import { HomePage } from './pages/HomePage';
@@ -36,6 +37,19 @@ export const MainContent: React.FC = () => {
     acceptEncryptedCall,
     endEncryptedCall
   } = useApp();
+
+  const [isAppMode, setIsAppMode] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    const params = new URLSearchParams(window.location.search);
+    const isStandalone =
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      (window.navigator as any).standalone === true;
+    return (
+      isStandalone ||
+      params.get('app') === '1' ||
+      sessionStorage.getItem('swiftmoto_app_mode') === '1'
+    );
+  });
 
   // Scroll to top on view change
   useEffect(() => {
@@ -130,8 +144,19 @@ export const MainContent: React.FC = () => {
     }
   };
 
+  if (!isAppMode) {
+    return (
+      <WebsiteDownloadGate
+        onEnterApp={() => {
+          sessionStorage.setItem('swiftmoto_app_mode', '1');
+          setIsAppMode(true);
+        }}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen flex flex-col justify-between relative bg-[#012624] text-[#ffffff]">
+    <div className="min-h-screen flex flex-col justify-between relative bg-white text-black pb-28">
       
       {/* SwiftMoto Slide-In Notification Center */}
       <SwiftMotoNotificationCenter />
@@ -150,7 +175,7 @@ export const MainContent: React.FC = () => {
         </main>
       </div>
 
-      <Footer />
+      <FloatingBottomNav />
     </div>
   );
 };

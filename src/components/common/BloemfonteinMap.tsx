@@ -74,9 +74,9 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
         const isSelected = selectedSuburb && sub.name.toLowerCase() === selectedSuburb.toLowerCase();
 
         const circle = L.circle([sub.lat, sub.lng], {
-          color: isSelected ? '#cbfffc' : 'rgba(0, 130, 124, 0.4)',
-          fillColor: isSelected ? '#00827c' : '#003734',
-          fillOpacity: isSelected ? 0.3 : 0.08,
+          color: isSelected ? '#16a34a' : 'rgba(10, 10, 10, 0.25)',
+          fillColor: isSelected ? '#16a34a' : '#0a0a0a',
+          fillOpacity: isSelected ? 0.16 : 0.04,
           radius: 1100,
           weight: isSelected ? 2 : 1
         });
@@ -88,8 +88,8 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
         const suburbIcon = L.divIcon({
           className: 'custom-suburb-pin',
           html: `
-            <div class="px-2.5 py-1 bg-[#003734] border ${isSelected ? 'border-[#cbfffc] text-[#ffffff] font-medium' : 'border-[#707777]/40 text-[#bbc7c6]'} text-[11px] font-matter rounded-[6px] whitespace-nowrap flex items-center gap-1.5 transform -translate-x-1/2 -translate-y-1/2">
-              <span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-[#cbfffc]' : 'bg-[#00827c]'}"></span>
+            <div class="px-2.5 py-1 bg-white border ${isSelected ? 'border-green-600 text-black font-semibold' : 'border-zinc-300 text-zinc-800'} text-[11px] font-matter rounded-[6px] whitespace-nowrap flex items-center gap-1.5 transform -translate-x-1/2 -translate-y-1/2">
+              <span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-green-600' : 'bg-black'}"></span>
               <span>${sub.name}</span>
             </div>
           `,
@@ -266,8 +266,8 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
               ];
 
         const polyline = L.polyline(routePoints, {
-          color: '#cbfffc',
-          weight: 3.5,
+          color: '#16a34a',
+          weight: 4,
           opacity: 0.9,
           dashArray: roadRouteCoords && roadRouteCoords.length > 2 ? undefined : '6, 8',
           lineCap: 'round'

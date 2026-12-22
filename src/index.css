@@ -3,113 +3,80 @@
 @tailwind utilities;
 
 :root {
-  /* Colors */
-  --color-liquid-abyss: #012624;
-  --color-liquid-deep: #011d1c;
-  --color-liquid-kelp: #003734;
-  --color-liquid-mist: #edfffe;
-  --color-platinum: #ffffff;
-  --color-silver-mist: #bbc7c6;
-  --color-ash: #f2f2f2;
-  --color-slate-deep: #707777;
-  --color-lavender-phosphor: #fde9ff;
-  --color-bioluminescent-gradient: #00827c;
-  --gradient-bioluminescent-gradient: linear-gradient(90deg, rgb(0, 130, 124) 0%, rgb(203, 255, 252) 100%);
-  --color-aurora-gradient: #cbfffc;
-  --gradient-aurora-gradient: linear-gradient(90deg, rgb(203, 255, 252) 0%, rgb(237, 255, 254) 26.25%, rgb(255, 253, 250) 47.57%, rgb(250, 209, 255) 88.96%);
+  /* Black, White & Green App Palette */
+  --color-bg: #ffffff;
+  --color-surface: #f8fafc;
+  --color-surface-elevated: #ffffff;
+  --color-ink: #0a0a0a;
+  --color-ink-muted: #52525b;
+  --color-border: #d4d4d8;
+  --color-green: #16a34a;
+  --color-green-dark: #15803d;
 
-  /* Typography — Font Families */
+  /* Typography */
   --font-matter: 'DM Sans', 'Matter', ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-arial: Arial, ui-sans-serif, system-ui, sans-serif;
-
-  /* Typography — Scale */
-  --text-caption: 10px;
-  --leading-caption: 1.4;
-  --tracking-caption: 1.5px;
-  --text-body: 16px;
-  --leading-body: 1.4;
-  --text-subheading: 24px;
-  --leading-subheading: 1.3;
-  --tracking-subheading: -0.48px;
-  --text-heading: 36px;
-  --leading-heading: 1;
-  --text-heading-lg: 61px;
-  --leading-heading-lg: 1;
-  --tracking-heading-lg: -2.44px;
-  --text-display: 96px;
-  --leading-display: 1;
-  --tracking-display: -3.84px;
-
-  /* Spacing */
-  --spacing-unit: 4px;
-  --page-max-width: 1440px;
-  --section-gap: 68px;
-  --card-padding: 36px;
-  --element-gap: 20px;
-
-  /* Border Radius */
-  --radius-md: 6px;
-  --radius-xl: 12px;
-  --radius-2xl: 16px;
-  --radius-cards: 16px;
-  --radius-small: 6px;
-  --radius-buttons: 6px;
-
-  /* Surfaces */
-  --surface-liquid-abyss: #012624;
-  --surface-liquid-deep: #011d1c;
-  --surface-liquid-kelp: #003734;
-  --surface-slate-deep: #707777;
 }
 
 @layer base {
   body {
-    background-color: var(--surface-liquid-abyss);
-    color: var(--color-platinum);
+    background-color: #ffffff;
+    color: #0a0a0a;
     font-family: var(--font-matter);
     font-weight: 400;
-    line-height: var(--leading-body);
+    line-height: 1.45;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-matter);
-    font-weight: 500;
-    color: var(--color-platinum);
+    font-weight: 600;
+    color: #0a0a0a;
   }
 
   p {
     font-weight: 400;
-    color: var(--color-silver-mist);
-    line-height: 1.4;
+    color: #52525b;
+    line-height: 1.45;
+  }
+
+  input, select, textarea {
+    background-color: #ffffff !important;
+    color: #0a0a0a !important;
+    border-color: #d4d4d8 !important;
+    min-height: 44px;
+  }
+
+  input:focus, select:focus, textarea:focus {
+    border-color: #0a0a0a !important;
+    outline: none;
   }
 }
 
-/* Custom Components & Utilities */
-
-/* 1. Primary Action Gradient Pill Button */
+/* 1. Dominant Black Primary Action Button (Sizable 48px+) */
 .btn-aurora {
-  background: var(--gradient-aurora-gradient);
-  color: #012624;
-  font-family: var(--font-arial);
+  background-color: #0a0a0a;
+  color: #ffffff;
+  font-family: var(--font-matter);
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border-radius: 6px;
-  padding: 12px 24px;
+  border-radius: 10px;
+  padding: 14px 24px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: none;
+  border: 1px solid #0a0a0a;
   cursor: pointer;
-  transition: opacity 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.18s ease, transform 0.15s ease;
 }
 
 .btn-aurora:hover {
-  opacity: 0.94;
+  background-color: #27272a;
   transform: translateY(-1px);
 }
 
@@ -117,151 +84,197 @@
   transform: translateY(0);
 }
 
-/* 2. Raised Kelp Button */
+/* 2. Crisp White Secondary Button (Sizable 48px+) */
 .btn-kelp {
-  background-color: #003734;
-  color: #ffffff;
+  background-color: #ffffff;
+  color: #0a0a0a;
   font-family: var(--font-matter);
   font-size: 14px;
-  font-weight: 500;
-  border-radius: 6px;
-  padding: 12px 20px;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 14px 20px;
+  min-height: 48px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background-color 0.2s ease;
+  border: 1px solid #0a0a0a;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
 }
 
 .btn-kelp:hover {
-  background-color: #004d49;
+  background-color: #f4f4f5;
 }
 
-/* 3. Surface Card (Liquid Kelp) - 16px radius, no shadow */
+/* 3. Green Option Button (Sizable 48px+) */
+.btn-green {
+  background-color: #16a34a;
+  color: #ffffff;
+  font-family: var(--font-matter);
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 10px;
+  padding: 14px 20px;
+  min-height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid #15803d;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+}
+
+.btn-green:hover {
+  background-color: #15803d;
+}
+
+/* 4. Surface Cards (White & Light Slate Matte, Crisp 1px Borders) */
 .card-kelp {
-  background-color: #003734;
+  background-color: #ffffff;
+  color: #0a0a0a;
   border-radius: 16px;
-  padding: 36px;
-  border: none;
+  padding: 24px;
+  border: 1px solid #e4e4e7;
   box-shadow: none;
 }
 
-/* 4. Recessed Card (Liquid Deep) - 16px radius, no shadow */
 .card-deep {
-  background-color: #011d1c;
+  background-color: #f8fafc;
+  color: #0a0a0a;
   border-radius: 16px;
-  padding: 36px;
-  border: none;
+  padding: 24px;
+  border: 1px solid #e4e4e7;
   box-shadow: none;
 }
 
-/* 5. Feature Row Card (Transparent on Abyss) */
 .card-feature-row {
-  background-color: transparent;
+  background-color: #ffffff;
+  color: #0a0a0a;
   border-radius: 16px;
-  padding: 36px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: border-color 0.2s ease, background-color 0.2s ease;
+  padding: 24px;
+  border: 1px solid #e4e4e7;
 }
 
-.card-feature-row:hover {
-  background-color: rgba(0, 55, 52, 0.25);
-  border-color: rgba(203, 255, 252, 0.25);
+.eyebrow-label {
+  font-family: var(--font-matter);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: #16a34a;
 }
 
-/* 6. Arrow Icon Button - 32x32, 6px radius */
 .btn-arrow-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: 6px;
-  background-color: rgba(3, 81, 75, 0.6);
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background-color: #0a0a0a;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: none;
   flex-shrink: 0;
-  transition: background-color 0.2s ease, transform 0.15s ease;
+  transition: background-color 0.18s ease;
 }
 
 .btn-arrow-icon:hover {
-  background-color: rgba(0, 130, 124, 0.8);
-  transform: translate(1px, -1px);
+  background-color: #16a34a;
 }
 
-/* 7. Uppercase Section Label / Eyebrow */
-.eyebrow-label {
-  font-family: var(--font-matter);
-  font-size: 12px;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-silver-mist);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+/* Override legacy dark utility classes inside pages to clean White/Black/Green */
+.bg-\[\#012624\],
+.bg-\[\#011d1c\],
+.bg-\[\#003734\] {
+  background-color: #ffffff !important;
+  color: #0a0a0a !important;
 }
 
-.eyebrow-label-mist {
-  color: var(--color-liquid-mist);
+.bg-\[\#012624\]\/90,
+.bg-\[\#012624\]\/95,
+.bg-\[\#011d1c\]\/95,
+.bg-\[\#011d1c\]\/90,
+.bg-\[\#011d1c\]\/85,
+.bg-\[\#003734\]\/95,
+.bg-\[\#003734\]\/80 {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #0a0a0a !important;
 }
 
-/* 8. Large Stat Metric Display */
-.stat-counter {
-  font-family: var(--font-matter);
-  font-weight: 500;
-  color: var(--color-lavender-phosphor);
-  line-height: 1.0;
-  letter-spacing: -0.04em;
+.text-\[\#ffffff\] {
+  color: #0a0a0a !important;
 }
 
-/* 9. Ghost Navigation Link */
-.nav-link-ghost {
-  font-family: var(--font-matter);
-  font-size: 12px;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: var(--color-silver-mist);
-  background: transparent;
-  border: none;
-  padding: 0;
-  transition: color 0.15s ease;
+.text-\[\#bbc7c6\] {
+  color: #52525b !important;
 }
 
-.nav-link-ghost:hover,
-.nav-link-ghost.active {
-  color: #ffffff;
+.text-\[\#cbfffc\],
+.text-\[\#edfffe\] {
+  color: #15803d !important;
 }
 
-/* Custom Scrollbar in Dark Teal */
+.text-\[\#fde9ff\] {
+  color: #0a0a0a !important;
+}
+
+.border-\[\#00827c\],
+.border-\[\#cbfffc\] {
+  border-color: #16a34a !important;
+}
+
+.border-\[\#707777\]\/30,
+.border-\[\#707777\]\/40,
+.border-\[\#707777\]\/20 {
+  border-color: #e4e4e7 !important;
+}
+
+.bg-\[\#00827c\],
+.bg-\[\#cbfffc\] {
+  background-color: #16a34a !important;
+  color: #ffffff !important;
+}
+
+/* Preserve white text on dark buttons */
+.btn-aurora,
+.btn-aurora *,
+.btn-green,
+.btn-green *,
+.btn-arrow-icon,
+.btn-arrow-icon *,
+.bg-\[\#00827c\],
+.bg-\[\#00827c\] *,
+.bg-\[\#cbfffc\],
+.bg-\[\#cbfffc\] *,
+.bg-rose-800,
+.bg-rose-800 * {
+  color: #ffffff !important;
+}
+
+/* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #011d1c;
+  background: #f4f4f5;
 }
 ::-webkit-scrollbar-thumb {
-  background: #003734;
+  background: #d4d4d8;
   border-radius: 6px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #00827c;
+  background: #0a0a0a;
 }
 
-/* Leaflet Container Abyss Theme */
+/* Leaflet Light Map */
 .leaflet-container {
   font-family: inherit;
   width: 100%;
   height: 100%;
   border-radius: 16px;
-  background-color: #011d1c !important;
-}
-
-.leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(86%) contrast(92%) saturate(65%);
+  background-color: #f4f4f5 !important;
 }
 
 .custom-suburb-pin,
@@ -273,7 +286,7 @@
   border: none !important;
 }
 
-/* Smooth Slide-In Pop-ups & Live Driver Beacon */
+/* Smooth Motion & Live Beacon */
 @keyframes swiftSlideInRight {
   0% {
     opacity: 0;
@@ -352,13 +365,15 @@
   }
 }
 
-/* Apple UI/UX Accessibility & Touch Target Invariants */
+/* Apple UI/UX Accessibility & Sizable Touch Target Invariants */
 :focus-visible {
-  outline: 2px solid #cbfffc;
+  outline: 2px solid #16a34a;
   outline-offset: 2px;
 }
 
+button,
 .btn-aurora,
-.btn-kelp {
+.btn-kelp,
+.btn-green {
   min-height: 44px;
 }

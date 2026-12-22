@@ -29,14 +29,14 @@ export const StarRatingBadge: React.FC<StarRatingBadgeProps> = ({
             key={idx}
             className={`${iconClass} ${
               idx < filledCount
-                ? 'text-[#fde9ff] fill-[#fde9ff]'
-                : 'text-[#707777]'
+                ? 'text-green-600 fill-green-600'
+                : 'text-zinc-300'
             }`}
           />
         ))}
       </span>
       {showNumeric && (
-        <span className="text-[11px] font-mono text-[#edfffe]">
+        <span className="text-[11px] font-mono text-zinc-700 font-medium">
           {clamped.toFixed(1)} / 5
         </span>
       )}

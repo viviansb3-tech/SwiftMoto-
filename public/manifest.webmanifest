@@ -1,14 +1,14 @@
 {
-  "name": "SwiftMoto Express",
+  "name": "SwiftMoto Taxi",
   "short_name": "SwiftMoto",
-  "description": "Rapid on-demand motorcycle courier and encrypted dispatch terminal across Bloemfontein.",
-  "start_url": "/",
+  "description": "Automated taxi app with comfort-tiered vehicles, women-only driver option, live IP/GPS tracking, and encrypted calls.",
+  "start_url": "/?app=1",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait-primary",
-  "theme_color": "#012624",
-  "background_color": "#012624",
-  "categories": ["business", "navigation", "utilities"],
+  "theme_color": "#ffffff",
+  "background_color": "#ffffff",
+  "categories": ["business", "navigation", "travel"],
   "icons": [
     {
       "src": "/icon.svg",

@@ -43,6 +43,7 @@ export const DriverPortal: React.FC = () => {
     passengerProfile,
     addProfileReview,
     userLocation,
+    advisoryInsights,
     showToast 
   } = useApp();
 
@@ -648,6 +649,27 @@ export const DriverPortal: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* Database-Driven Driver Advice & Rules Insights */}
+      <div className="card-deep space-y-3">
+        <div className="eyebrow-label">ADVISORY RULES &amp; DRIVER INSIGHTS (FROM APP DATABASE)</div>
+        <div className="space-y-2">
+          {advisoryInsights.slice(0, 3).map((ins) => (
+            <div
+              key={ins.id}
+              className="p-3 rounded-xl bg-white border border-zinc-200 flex items-start justify-between gap-3 text-xs"
+            >
+              <div className="space-y-0.5">
+                <div className="font-matter font-semibold text-black">{ins.title}</div>
+                <p className="text-zinc-600">{ins.recommendation}</p>
+              </div>
+              <span className="px-2 py-0.5 rounded-md bg-green-50 border border-green-600/40 text-[10px] font-mono text-green-700 whitespace-nowrap">
+                {ins.metric}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
 
       {/* Radar Map & Live GPS Broadcast */}
       <div className="card-deep p-4 space-y-3">

@@ -1,3 +1,19 @@
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  sendEmailVerification,
+  signOut as firebaseSignOut,
+  updateProfile,
+} from 'firebase/auth';
+import { firebaseAuth, googleProvider, isFirebaseConfigured } from './firebaseClient';
+import { validateSouthAfricanId, hashSaId, maskSaId } from './saId';
+import {
+  checkIfSaIdBanned,
+  getIdentityBySaIdHash,
+  getIdentityByUid,
+  saveVerifiedIdentity,
+} from './database';
 import { Role } from '../types';
 
 export interface AuthUser {
@@ -7,243 +23,258 @@ export interface AuthUser {
   role: Role;
   emailVerified: boolean;
   mfaVerified: boolean;
-  provider: 'email' | 'google' | 'firebase';
+  saIdHash: string;
+  maskedSaId: string;
+  saIdVerified: boolean;
+  provider: 'firebase_email' | 'firebase_google';
 }
 
-interface StoredLocalAccount {
-  uid: string;
-  email: string;
-  displayName: string;
-  role: Role;
-  salt: string;
-  passwordHash: string;
-}
-
-const LOCAL_ACCOUNTS_KEY = 'swiftmoto_auth_accounts_v1';
-
-async function hashPasswordWithSalt(password: string, salt: string): Promise<string> {
-  const raw = new TextEncoder().encode(`${salt}:${password}`);
-  if (typeof window !== 'undefined' && window.crypto?.subtle) {
-    const digest = await window.crypto.subtle.digest('SHA-256', raw);
-    return Array.from(new Uint8Array(digest))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  return btoa(`${salt}:${password}`);
-}
-
-function generateSalt(): string {
-  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
-    const buf = new Uint8Array(16);
-    window.crypto.getRandomValues(buf);
-    return Array.from(buf).map((b) => b.toString(16).padStart(2, '0')).join('');
-  }
-  return Math.random().toString(36).substring(2, 14);
-}
-
-function loadLocalAccounts(): StoredLocalAccount[] {
-  try {
-    const raw = localStorage.getItem(LOCAL_ACCOUNTS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveLocalAccounts(accounts: StoredLocalAccount[]): void {
-  localStorage.setItem(LOCAL_ACCOUNTS_KEY, JSON.stringify(accounts));
-}
-
-function getFirebaseApiKey(): string | undefined {
-  const key = import.meta.env.VITE_FIREBASE_API_KEY;
-  return key && String(key).trim().length > 10 ? String(key).trim() : undefined;
-}
-
-export async function signUpWithEmail(params: {
+export async function signUpWithVerifiedSaId(params: {
   email: string;
   password: string;
   displayName: string;
+  phone: string;
+  saIdNumber: string;
   role: Role;
 }): Promise<{ ok: boolean; user?: AuthUser; error?: string }> {
-  const email = params.email.trim().toLowerCase();
-  const password = params.password;
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return { ok: false, error: 'Please enter a valid email address.' };
-  }
-  if (password.length < 8) {
-    return { ok: false, error: 'Password must be at least 8 characters.' };
-  }
-
-  const firebaseKey = getFirebaseApiKey();
-  if (firebaseKey) {
-    try {
-      const res = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${encodeURIComponent(firebaseKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, returnSecureToken: true }),
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data?.error?.message || 'Firebase registration failed.' };
-      }
-      return {
-        ok: true,
-        user: {
-          uid: data.localId,
-          email,
-          displayName: params.displayName.trim() || email.split('@')[0],
-          role: params.role,
-          emailVerified: false,
-          mfaVerified: params.role === 'customer',
-          provider: 'firebase',
-        },
-      };
-    } catch {
-      return { ok: false, error: 'Unable to reach Firebase Auth.' };
-    }
-  }
-
-  const accounts = loadLocalAccounts();
-  if (accounts.some((a) => a.email === email)) {
-    // Allow re-onboarding if updating local profile, or verify password
-    const existing = accounts.find((a) => a.email === email)!;
-    const checkHash = await hashPasswordWithSalt(password, existing.salt);
-    if (checkHash !== existing.passwordHash) {
-      return { ok: false, error: 'An account with this email already exists. Please sign in.' };
-    }
+  if (!isFirebaseConfigured || !firebaseAuth) {
     return {
-      ok: true,
-      user: {
-        uid: existing.uid,
-        email: existing.email,
-        displayName: params.displayName.trim() || existing.displayName,
-        role: params.role,
-        emailVerified: true,
-        mfaVerified: params.role === 'customer',
-        provider: 'email',
-      },
+      ok: false,
+      error: 'Firebase Auth is not configured. Set VITE_FIREBASE_API_KEY in .env.',
     };
   }
 
-  const salt = generateSalt();
-  const passwordHash = await hashPasswordWithSalt(password, salt);
-  const uid = `usr-${Math.random().toString(36).substring(2, 10)}`;
-  const newAccount: StoredLocalAccount = {
-    uid,
-    email,
-    displayName: params.displayName.trim() || email.split('@')[0],
-    role: params.role,
-    salt,
-    passwordHash,
-  };
-  saveLocalAccounts([...accounts, newAccount]);
+  const email = params.email.trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Please enter a valid email address.' };
+  }
+  if (params.password.length < 8) {
+    return { ok: false, error: 'Password must be at least 8 characters.' };
+  }
 
-  return {
-    ok: true,
-    user: {
-      uid,
+  // 1. Validate 13-digit South African ID
+  const saCheck = validateSouthAfricanId(params.saIdNumber);
+  if (!saCheck.valid || !saCheck.normalized || !saCheck.gender || !saCheck.dateOfBirth) {
+    return { ok: false, error: saCheck.error || 'Invalid South African ID.' };
+  }
+
+  const saIdHash = await hashSaId(saCheck.normalized);
+  const masked = maskSaId(saCheck.normalized);
+
+  // 2. Check Scammer / Fraud Blacklist (blocks across ANY email, phone, or Google account)
+  const ban = await checkIfSaIdBanned(saIdHash);
+  if (ban) {
+    return {
+      ok: false,
+      error: `Account blocked: This South African ID (${ban.maskedSaId}) is permanently banned (${ban.reason}). New accounts cannot be created.`,
+    };
+  }
+
+  // 3. Enforce 1 SA ID -> 1 Profile
+  const existingIdentity = await getIdentityBySaIdHash(saIdHash);
+  if (existingIdentity && existingIdentity.email !== email) {
+    return {
+      ok: false,
+      error: `This South African ID is already linked to another verified profile (${existingIdentity.email}). Sign in with that account.`,
+    };
+  }
+
+  try {
+    const cred = await createUserWithEmailAndPassword(firebaseAuth, email, params.password);
+    await updateProfile(cred.user, { displayName: params.displayName.trim() });
+    await sendEmailVerification(cred.user).catch(() => undefined);
+
+    await saveVerifiedIdentity({
+      saIdHash,
+      maskedSaId: masked,
+      uid: cred.user.uid,
       email,
-      displayName: newAccount.displayName,
+      phone: params.phone.trim(),
+      fullName: params.displayName.trim(),
       role: params.role,
-      emailVerified: true,
-      mfaVerified: params.role === 'customer',
-      provider: 'email',
-    },
-  };
+      gender: saCheck.gender,
+      dateOfBirth: saCheck.dateOfBirth,
+      saIdVerified: true,
+      status: 'active',
+      createdAt: new Date().toISOString(),
+    });
+
+    return {
+      ok: true,
+      user: {
+        uid: cred.user.uid,
+        email,
+        displayName: params.displayName.trim(),
+        role: params.role,
+        emailVerified: cred.user.emailVerified,
+        mfaVerified: params.role === 'customer',
+        saIdHash,
+        maskedSaId: masked,
+        saIdVerified: true,
+        provider: 'firebase_email',
+      },
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: err?.message || 'Firebase registration failed.',
+    };
+  }
 }
 
-export async function signInWithEmail(params: {
+export async function signInWithRealFirebase(params: {
   email: string;
   password: string;
+  saIdNumber: string;
   role: Role;
 }): Promise<{ ok: boolean; user?: AuthUser; error?: string }> {
-  const email = params.email.trim().toLowerCase();
-  const password = params.password;
-  if (!email || !password) {
-    return { ok: false, error: 'Email and password are required.' };
+  if (!isFirebaseConfigured || !firebaseAuth) {
+    return {
+      ok: false,
+      error: 'Firebase Auth is not configured. Set VITE_FIREBASE_API_KEY in .env.',
+    };
   }
 
-  const firebaseKey = getFirebaseApiKey();
-  if (firebaseKey) {
-    try {
-      const res = await fetch(
-        `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(firebaseKey)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, password, returnSecureToken: true }),
-        }
-      );
-      const data = await res.json();
-      if (!res.ok) {
-        return { ok: false, error: data?.error?.message || 'Invalid email or password.' };
-      }
-      return {
-        ok: true,
-        user: {
-          uid: data.localId,
-          email,
-          displayName: data.displayName || email.split('@')[0],
-          role: params.role,
-          emailVerified: true,
-          mfaVerified: params.role === 'customer',
-          provider: 'firebase',
-        },
-      };
-    } catch {
-      return { ok: false, error: 'Unable to reach Firebase Auth.' };
+  const saCheck = validateSouthAfricanId(params.saIdNumber);
+  if (!saCheck.valid || !saCheck.normalized) {
+    return { ok: false, error: saCheck.error || 'Valid 13-digit South African ID is required to sign in.' };
+  }
+
+  const saIdHash = await hashSaId(saCheck.normalized);
+  const ban = await checkIfSaIdBanned(saIdHash);
+  if (ban) {
+    return {
+      ok: false,
+      error: `Account permanently banned (${ban.reason}). Access denied.`,
+    };
+  }
+
+  try {
+    const cred = await signInWithEmailAndPassword(
+      firebaseAuth,
+      params.email.trim().toLowerCase(),
+      params.password
+    );
+    const identity = await getIdentityBySaIdHash(saIdHash);
+    if (identity && identity.status === 'banned_scammer') {
+      await firebaseSignOut(firebaseAuth);
+      return { ok: false, error: 'This South African ID is permanently banned.' };
     }
+
+    return {
+      ok: true,
+      user: {
+        uid: cred.user.uid,
+        email: cred.user.email || params.email,
+        displayName: cred.user.displayName || identity?.fullName || params.email.split('@')[0],
+        role: identity?.role || params.role,
+        emailVerified: cred.user.emailVerified,
+        mfaVerified: (identity?.role || params.role) === 'customer',
+        saIdHash,
+        maskedSaId: maskSaId(saCheck.normalized),
+        saIdVerified: true,
+        provider: 'firebase_email',
+      },
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: err?.message || 'Invalid email or password.',
+    };
+  }
+}
+
+export async function signInWithRealGoogle(params: {
+  saIdNumber: string;
+  role: Role;
+}): Promise<{ ok: boolean; user?: AuthUser; error?: string }> {
+  if (!isFirebaseConfigured || !firebaseAuth) {
+    return {
+      ok: false,
+      error: 'Firebase Auth is not configured for Google Sign-In.',
+    };
   }
 
-  const accounts = loadLocalAccounts();
-  const existing = accounts.find((a) => a.email === email);
-  if (!existing) {
-    // Allow pre-seeded demo accounts (e.g. lerato.k@gmail.com, vivian.k@swiftmoto.co.za, dispatch@swiftmoto.co.za)
-    if (
-      (email === 'lerato.k@gmail.com' ||
-        email === 'vivian.k@swiftmoto.co.za' ||
-        email === 'dispatch@swiftmoto.co.za') &&
-      password.length >= 8
-    ) {
+  const saCheck = validateSouthAfricanId(params.saIdNumber);
+  if (!saCheck.valid || !saCheck.normalized || !saCheck.gender || !saCheck.dateOfBirth) {
+    return {
+      ok: false,
+      error: saCheck.error || 'Enter your 13-digit South African ID before signing in with Google.',
+    };
+  }
+
+  const saIdHash = await hashSaId(saCheck.normalized);
+  const masked = maskSaId(saCheck.normalized);
+
+  const ban = await checkIfSaIdBanned(saIdHash);
+  if (ban) {
+    return {
+      ok: false,
+      error: `This South African ID (${ban.maskedSaId}) is permanently banned (${ban.reason}). Google Sign-In blocked.`,
+    };
+  }
+
+  try {
+    const cred = await signInWithPopup(firebaseAuth, googleProvider);
+    const email = (cred.user.email || '').toLowerCase();
+    const displayName = cred.user.displayName || email.split('@')[0] || 'SwiftMoto User';
+
+    const existingById = await getIdentityBySaIdHash(saIdHash);
+    if (existingById && existingById.status === 'banned_scammer') {
+      await firebaseSignOut(firebaseAuth);
+      return { ok: false, error: 'This South African ID is permanently banned.' };
+    }
+    if (existingById && existingById.email !== email) {
+      await firebaseSignOut(firebaseAuth);
       return {
-        ok: true,
-        user: {
-          uid: `demo-${params.role}`,
-          email,
-          displayName:
-            params.role === 'driver'
-              ? 'Vivian Khumalo'
-              : params.role === 'management'
-                ? 'Central Dispatch'
-                : 'Lerato Khumalo',
-          role: params.role,
-          emailVerified: true,
-          mfaVerified: params.role === 'customer',
-          provider: 'email',
-        },
+        ok: false,
+        error: `This South African ID is already linked to ${existingById.email}. Cannot create another account.`,
       };
     }
-    return { ok: false, error: 'Account not found. Please create a Passenger or Driver profile first.' };
-  }
 
-  const checkHash = await hashPasswordWithSalt(password, existing.salt);
-  if (checkHash !== existing.passwordHash) {
-    return { ok: false, error: 'Incorrect password.' };
-  }
+    const existingByUid = await getIdentityByUid(cred.user.uid);
+    if (!existingByUid) {
+      await saveVerifiedIdentity({
+        saIdHash,
+        maskedSaId: masked,
+        uid: cred.user.uid,
+        email,
+        phone: cred.user.phoneNumber || '',
+        fullName: displayName,
+        role: params.role,
+        gender: saCheck.gender,
+        dateOfBirth: saCheck.dateOfBirth,
+        saIdVerified: true,
+        status: 'active',
+        createdAt: new Date().toISOString(),
+      });
+    }
 
-  return {
-    ok: true,
-    user: {
-      uid: existing.uid,
-      email: existing.email,
-      displayName: existing.displayName,
-      role: params.role,
-      emailVerified: true,
-      mfaVerified: params.role === 'customer',
-      provider: 'email',
-    },
-  };
+    return {
+      ok: true,
+      user: {
+        uid: cred.user.uid,
+        email,
+        displayName,
+        role: existingById?.role || params.role,
+        emailVerified: cred.user.emailVerified,
+        mfaVerified: (existingById?.role || params.role) === 'customer',
+        saIdHash,
+        maskedSaId: masked,
+        saIdVerified: true,
+        provider: 'firebase_google',
+      },
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      error: err?.message || 'Google Sign-In failed or was cancelled.',
+    };
+  }
+}
+
+export async function signOutFirebase(): Promise<void> {
+  if (firebaseAuth) {
+    await firebaseSignOut(firebaseAuth).catch(() => undefined);
+  }
 }

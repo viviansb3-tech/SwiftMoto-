@@ -38,6 +38,7 @@ export const LiveTrackingPage: React.FC = () => {
     passengerProfile,
     addProfileReview,
     userLocation,
+    flagAsScammerPermanent,
     showToast
   } = useApp();
   const [searchInput, setSearchInput] = useState(selectedTrackingId || '');
@@ -734,18 +735,20 @@ export const LiveTrackingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => {
-                  flagDriverActivity(
-                    currentOrder.assignedDriverId!,
-                    flagReason,
-                    'critical',
-                    currentOrder.customerName,
-                    true
-                  );
+                  flagAsScammerPermanent({
+                    targetRole: 'driver',
+                    targetId: currentOrder.assignedDriverId!,
+                    saIdHash: assignedDriver?.saIdHash,
+                    maskedSaId: assignedDriver?.maskedSaId,
+                    fullName: currentOrder.assignedDriverName || 'Driver',
+                    phone: currentOrder.assignedDriverPhone,
+                    reason: flagReason,
+                  });
                   setShowFlagModal(false);
                 }}
                 className="flex-1 py-2.5 px-4 rounded-[6px] bg-rose-800 hover:bg-rose-700 text-[#ffffff] text-xs font-matter uppercase tracking-[0.1em]"
               >
-                Flag & Suspend
+                Ban Scammer SA ID
               </button>
             </div>
           </div>

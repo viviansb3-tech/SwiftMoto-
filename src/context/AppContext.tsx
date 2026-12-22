@@ -37,7 +37,23 @@ import {
 } from '../utils/encryptedCall';
 import { sendPassengerEmail } from '../utils/resendClient';
 import { buildAutomatedDriverMessage } from '../utils/driverMessaging';
-import { AuthUser, signInWithEmail, signUpWithEmail } from '../utils/authService';
+import {
+  AuthUser,
+  signUpWithVerifiedSaId,
+  signInWithRealFirebase,
+  signInWithRealGoogle,
+  signOutFirebase,
+} from '../utils/authService';
+import {
+  BannedIdentityRecord,
+  banIdentityAsScammer,
+  loadAllBannedIdentities,
+  loadDriversFromDb,
+  loadRidesFromDb,
+  saveDriversToDb,
+  saveRidesToDb,
+} from '../utils/database';
+import { AdvisoryInsight, generateDriverAndRuleInsights } from '../utils/advisoryEngine';
 
 export interface ToastOptions {
   title?: string;
@@ -192,14 +208,26 @@ interface AppContextType {
   notificationPermission: NotificationPermission | 'unsupported';
   requestNotificationPermission: () => Promise<void>;
 
-  // Authentication & Session
+  // Authentication & Session (Real Firebase + SA ID)
   authUser: AuthUser | null;
   isAuthenticated: boolean;
-  loginUser: (params: { email: string; password: string; role: Role }) => Promise<{ ok: boolean; requiresMfa?: boolean; error?: string }>;
-  registerUser: (params: { email: string; password: string; displayName: string; role: Role }) => Promise<{ ok: boolean; requiresMfa?: boolean; error?: string }>;
-  loginWithGoogle: (role: Role) => { ok: boolean; requiresMfa?: boolean };
+  loginUser: (params: { email: string; password: string; saIdNumber: string; role: Role }) => Promise<{ ok: boolean; requiresMfa?: boolean; error?: string }>;
+  registerUser: (params: { email: string; password: string; displayName: string; phone: string; saIdNumber: string; role: Role }) => Promise<{ ok: boolean; requiresMfa?: boolean; error?: string }>;
+  loginWithGoogle: (params: { saIdNumber: string; role: Role }) => Promise<{ ok: boolean; requiresMfa?: boolean; error?: string }>;
   completeMfaVerification: () => void;
-  logoutUser: () => void;
+  logoutUser: () => Promise<void>;
+  bannedIdentities: BannedIdentityRecord[];
+  advisoryInsights: AdvisoryInsight[];
+  flagAsScammerPermanent: (params: {
+    targetRole: 'driver' | 'passenger';
+    targetId: string;
+    saIdHash?: string;
+    maskedSaId?: string;
+    fullName: string;
+    email?: string;
+    phone?: string;
+    reason: string;
+  }) => Promise<void>;
 
   // Live Driver & Passenger GPS + Encrypted Online Calling
   updateDriverLocation: (driverId: string, lat: number, lng: number) => void;
@@ -215,7 +243,8 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [currentTab, setCurrentTab] = useState<string>('home');
   const [currentRole, setCurrentRole] = useState<Role>('guest');
-  const [selectedTrackingId, setSelectedTrackingId] = useState<string | null>('SM-8841-BFN');
+  const [selectedTrackingId, setSelectedTrackingId] = useState<string | null>(null);
+  const [bannedIdentities, setBannedIdentities] = useState<BannedIdentityRecord[]>([]);
   const [authUser, setAuthUser] = useState<AuthUser | null>(() => {
     try {
       const saved = sessionStorage.getItem('swiftmoto_auth_session');
@@ -245,49 +274,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return saved ? JSON.parse(saved) : INITIAL_DRIVERS;
   });
 
-  const [currentDriverId, setCurrentDriverId] = useState<string>('drv-101');
+  const [currentDriverId, setCurrentDriverId] = useState<string>('');
   const [passengerProfile, setPassengerProfile] = useState<PassengerProfile>(() => {
     const defaults: PassengerProfile = {
-      id: 'pax-101',
-      name: 'Lerato Khumalo',
-      email: 'lerato.k@gmail.com',
-      phone: '+27 84 555 1920',
+      id: 'pax-unverified',
+      name: 'Guest Passenger',
+      email: '',
+      phone: '',
       gender: 'female',
       avatar: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=150&auto=format&fit=crop&q=80',
-      rating: 4.9,
-      totalRides: 24,
-      referralCode: 'SWIFT-LERATO-20',
-      rewardPoints: 480,
-      walletBalanceZar: 1250,
-      reviews: [
-        {
-          id: 'pax-rev-1',
-          reviewerName: 'Vivian Khumalo',
-          reviewerRole: 'driver',
-          rating: 5,
-          comment: 'Friendly, punctual at pickup, and verified OTP immediately.',
-          timestamp: '1 day ago',
-        },
-        {
-          id: 'pax-rev-2',
-          reviewerName: 'Sipho Van Der Merwe',
-          reviewerRole: 'driver',
-          rating: 5,
-          comment: 'Respectful passenger, clear directions.',
-          timestamp: '3 days ago',
-        },
-      ],
+      rating: 5.0,
+      totalRides: 0,
+      referralCode: 'SWIFT-NEW-000',
+      rewardPoints: 0,
+      walletBalanceZar: 0,
+      reviews: [],
     };
     try {
       const saved = localStorage.getItem('swiftmoto_passenger_profile');
       if (saved) {
-        const parsed = JSON.parse(saved);
-        return {
-          ...defaults,
-          ...parsed,
-          avatar: parsed.avatar || defaults.avatar,
-          reviews: parsed.reviews?.length ? parsed.reviews : defaults.reviews,
-        };
+        return { ...defaults, ...JSON.parse(saved) };
       }
     } catch {
       // ignore
@@ -307,9 +313,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [businessPartners, setBusinessPartners] = useState<BusinessPartner[]>(INITIAL_BUSINESS_PARTNERS);
   const [currentBusinessId, setCurrentBusinessId] = useState<string>('bp-1');
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
-  const [driverApplications, setDriverApplications] = useState<Array<{ name: string; phone: string; idNumber: string; bikeDetails: string; licenseCode: string; date: string }>>([
-    { name: 'David Mthembu', phone: '+27 73 900 1234', idNumber: '9204125890081', bikeDetails: 'Big Boy Velocity 150', licenseCode: 'Code A', date: '2026-08-20' }
-  ]);
+  const [driverApplications, setDriverApplications] = useState<Array<{ name: string; phone: string; idNumber: string; bikeDetails: string; licenseCode: string; date: string }>>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [notificationPermission, setNotificationPermission] = useState<NotificationPermission | 'unsupported'>(() => {
     if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
@@ -321,14 +325,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const callChannelRef = useRef<BroadcastChannel | null>(null);
   const locationChannelRef = useRef<BroadcastChannel | null>(null);
 
-  // Sync orders & drivers to storage
+  // Sync orders, drivers & banned identities with SwiftMotoDB (IndexedDB + Firestore)
+  useEffect(() => {
+    loadRidesFromDb().then((dbRides) => {
+      if (dbRides.length > 0 && orders.length === 0) setOrders(dbRides);
+    });
+    loadDriversFromDb().then((dbDrivers) => {
+      if (dbDrivers.length > 0 && drivers.length === 0) setDrivers(dbDrivers);
+    });
+    loadAllBannedIdentities().then(setBannedIdentities);
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('swiftmoto_orders', JSON.stringify(orders));
+    saveRidesToDb(orders);
   }, [orders]);
 
   useEffect(() => {
     localStorage.setItem('swiftmoto_drivers', JSON.stringify(drivers));
+    saveDriversToDb(drivers);
   }, [drivers]);
+
+  const advisoryInsights = generateDriverAndRuleInsights({
+    drivers,
+    rides: orders,
+    bannedIdentities,
+  });
 
   useEffect(() => {
     localStorage.setItem('swiftmoto_passenger_profile', JSON.stringify(passengerProfile));
@@ -1750,20 +1772,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast(`Driver application submitted for ${app.name}! We will review your licence.`, 'success');
   };
 
-  const loginUser = async (params: { email: string; password: string; role: Role }) => {
-    const res = await signInWithEmail(params);
+  const loginUser = async (params: { email: string; password: string; saIdNumber: string; role: Role }) => {
+    const res = await signInWithRealFirebase(params);
     if (!res.ok || !res.user) {
       showToast(res.error || 'Authentication failed.', 'error', { title: 'SwiftMoto Auth' });
       return { ok: false, error: res.error };
     }
     setAuthUser(res.user);
-    setCurrentRole(params.role);
-    const requiresMfa = params.role === 'driver' || params.role === 'management';
+    setCurrentRole(res.user.role);
+    const requiresMfa = res.user.role === 'driver' || res.user.role === 'management';
     return { ok: true, requiresMfa };
   };
 
-  const registerUser = async (params: { email: string; password: string; displayName: string; role: Role }) => {
-    const res = await signUpWithEmail(params);
+  const registerUser = async (params: {
+    email: string;
+    password: string;
+    displayName: string;
+    phone: string;
+    saIdNumber: string;
+    role: Role;
+  }) => {
+    const res = await signUpWithVerifiedSaId(params);
     if (!res.ok || !res.user) {
       showToast(res.error || 'Registration failed.', 'error', { title: 'SwiftMoto Auth' });
       return { ok: false, error: res.error };
@@ -1774,19 +1803,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return { ok: true, requiresMfa };
   };
 
-  const loginWithGoogle = (role: Role) => {
-    const user: AuthUser = {
-      uid: `google-${Date.now()}`,
-      email: role === 'driver' ? 'vivian.k@swiftmoto.co.za' : 'lerato.k@gmail.com',
-      displayName: role === 'driver' ? 'Vivian Khumalo' : 'Lerato Khumalo',
-      role,
-      emailVerified: true,
-      mfaVerified: role === 'customer',
-      provider: 'google',
-    };
-    setAuthUser(user);
-    setCurrentRole(role);
-    const requiresMfa = role === 'driver' || role === 'management';
+  const loginWithGoogle = async (params: { saIdNumber: string; role: Role }) => {
+    const res = await signInWithRealGoogle(params);
+    if (!res.ok || !res.user) {
+      showToast(res.error || 'Google Sign-In failed.', 'error', { title: 'SwiftMoto Auth' });
+      return { ok: false, error: res.error };
+    }
+    setAuthUser(res.user);
+    setCurrentRole(res.user.role);
+    const requiresMfa = res.user.role === 'driver' || res.user.role === 'management';
     return { ok: true, requiresMfa };
   };
 
@@ -1795,11 +1820,45 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     showToast('MFA verification complete. Portal unlocked!', 'success', { title: 'SwiftMoto Security' });
   };
 
-  const logoutUser = () => {
+  const logoutUser = async () => {
+    await signOutFirebase();
     setAuthUser(null);
     setCurrentRole('guest');
     setCurrentTab('home');
     showToast('Signed out securely.', 'info', { title: 'SwiftMoto Auth' });
+  };
+
+  const flagAsScammerPermanent = async (params: {
+    targetRole: 'driver' | 'passenger';
+    targetId: string;
+    saIdHash?: string;
+    maskedSaId?: string;
+    fullName: string;
+    email?: string;
+    phone?: string;
+    reason: string;
+  }) => {
+    const effectiveHash = params.saIdHash || authUser?.saIdHash || `unverified-${params.targetId}`;
+    const ban = await banIdentityAsScammer({
+      saIdHash: effectiveHash,
+      maskedSaId: params.maskedSaId || 'Verified SA ID',
+      fullName: params.fullName,
+      email: params.email,
+      phone: params.phone,
+      reason: params.reason,
+      reportedBy: authUser?.displayName || 'SwiftMoto Safety',
+    });
+    setBannedIdentities((prev) => [ban, ...prev.filter((b) => b.saIdHash !== ban.saIdHash)]);
+
+    if (params.targetRole === 'driver') {
+      flagDriverActivity(params.targetId, `PERMANENT SCAMMER BAN: ${params.reason}`, 'critical', 'SA ID Security', true);
+    }
+
+    showToast(
+      `SA ID permanently blacklisted (${ban.maskedSaId}). This person can never create a new account.`,
+      'error',
+      { title: 'SwiftMoto Scammer Ban' }
+    );
   };
 
   return (
@@ -1812,6 +1871,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         loginWithGoogle,
         completeMfaVerification,
         logoutUser,
+        bannedIdentities,
+        advisoryInsights,
+        flagAsScammerPermanent,
         currentTab,
         setCurrentTab,
         currentRole,

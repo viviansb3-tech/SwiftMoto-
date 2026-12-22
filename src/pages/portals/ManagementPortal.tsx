@@ -14,6 +14,9 @@ export const ManagementPortal: React.FC = () => {
     driverApplications,
     flagDriverActivity,
     reinstateDriver,
+    flagAsScammerPermanent,
+    bannedIdentities,
+    advisoryInsights,
     showToast 
   } = useApp();
 
@@ -219,30 +222,83 @@ export const ManagementPortal: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="pt-2 border-t border-[#707777]/20 flex justify-between items-center gap-2 text-xs">
+                <div className="pt-2 border-t border-[#707777]/20 flex flex-wrap justify-between items-center gap-2 text-xs">
                   <span className="font-mono text-[#fde9ff]">R{drv.earningsToday} today</span>
-                  {drv.accountStatus === 'suspended_under_review' ? (
-                    <button
-                      type="button"
-                      onClick={() => reinstateDriver(drv.id)}
-                      className="px-2.5 py-1 rounded-[4px] bg-[#00827c] text-[#ffffff] text-[10px] font-mono uppercase"
-                    >
-                      Reinstate
-                    </button>
-                  ) : (
+                  <div className="flex gap-1.5">
+                    {drv.accountStatus === 'suspended_under_review' ? (
+                      <button
+                        type="button"
+                        onClick={() => reinstateDriver(drv.id)}
+                        className="px-2.5 py-1 rounded-[4px] bg-[#00827c] text-[#ffffff] text-[10px] font-mono uppercase"
+                      >
+                        Reinstate
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          flagDriverActivity(drv.id, 'Manual compliance review', 'warning', 'Management', true)
+                        }
+                        className="px-2.5 py-1 rounded-[4px] bg-rose-900/70 text-[#fde9ff] text-[10px] font-mono uppercase"
+                      >
+                        Suspend
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
-                        flagDriverActivity(drv.id, 'Manual compliance review', 'warning', 'Management', true)
+                        flagAsScammerPermanent({
+                          targetRole: 'driver',
+                          targetId: drv.id,
+                          saIdHash: drv.saIdHash,
+                          maskedSaId: drv.maskedSaId,
+                          fullName: drv.name,
+                          email: drv.email,
+                          phone: drv.phone,
+                          reason: 'Confirmed scammer / fraudulent activity',
+                        })
                       }
-                      className="px-2.5 py-1 rounded-[4px] bg-rose-900/70 text-[#fde9ff] text-[10px] font-mono uppercase"
+                      className="px-2.5 py-1 rounded-[4px] bg-black text-white text-[10px] font-mono uppercase"
                     >
-                      Suspend
+                      Ban Scammer SA ID
                     </button>
-                  )}
+                  </div>
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Database-Driven Insights & Banned SA IDs */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4">
+            <div className="card-deep space-y-3">
+              <div className="eyebrow-label">ADVISORY RULES &amp; INSIGHTS</div>
+              {advisoryInsights.map((ins) => (
+                <div key={ins.id} className="p-3 rounded-xl bg-white border border-zinc-200 space-y-1 text-xs">
+                  <div className="flex justify-between font-semibold text-black">
+                    <span>{ins.title}</span>
+                    <span className="font-mono text-green-700">{ins.metric}</span>
+                  </div>
+                  <p className="text-zinc-600">{ins.recommendation}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="card-deep space-y-3">
+              <div className="eyebrow-label">PERMANENTLY BANNED SA IDs ({bannedIdentities.length})</div>
+              {bannedIdentities.length === 0 ? (
+                <p className="text-xs text-zinc-600">No permanently banned scammers on record.</p>
+              ) : (
+                bannedIdentities.map((b) => (
+                  <div key={b.saIdHash} className="p-3 rounded-xl bg-white border border-rose-300 space-y-1 text-xs">
+                    <div className="flex justify-between font-mono text-black">
+                      <span>{b.lastKnownName}</span>
+                      <span className="text-rose-600">{b.maskedSaId}</span>
+                    </div>
+                    <p className="text-zinc-600">{b.reason}</p>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}

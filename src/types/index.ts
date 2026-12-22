@@ -58,6 +58,9 @@ export interface PassengerProfile {
   phone: string;
   gender: Gender;
   avatar?: string;
+  saIdHash?: string;
+  maskedSaId?: string;
+  saIdVerified?: boolean;
   rating: number;
   totalRides: number;
   referralCode: string;
@@ -204,6 +207,9 @@ export interface Driver {
   flagReports?: DriverFlagReport[];
   declineCount?: number;
   gender?: Gender;
+  saIdHash?: string;
+  maskedSaId?: string;
+  saIdVerified?: boolean;
   womenOnlyMode?: boolean;
   carModel?: string;
   carComfortTier?: CarComfortTier;

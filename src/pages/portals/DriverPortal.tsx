@@ -3,6 +3,8 @@ import { useApp } from '../../context/AppContext';
 import { BloemfonteinMap } from '../../components/common/BloemfonteinMap';
 import { WazeNavigationModal } from '../../components/common/WazeNavigationModal';
 import { StarRatingBadge } from '../../components/common/StarRatingBadge';
+import { LocationConsentBar } from '../../components/common/LocationConsentBar';
+import { SafetyReviewStream } from '../../components/common/SafetyReviewStream';
 import { buildAutomatedDriverMessage } from '../../utils/driverMessaging';
 import {
   ArrowUpRight,
@@ -38,6 +40,9 @@ export const DriverPortal: React.FC = () => {
     sendOrderMessage,
     verifyOrderOtp,
     submitCustomerRatingByDriver,
+    passengerProfile,
+    addProfileReview,
+    userLocation,
     showToast 
   } = useApp();
 
@@ -160,6 +165,7 @@ export const DriverPortal: React.FC = () => {
 
   return (
     <div className="max-w-xl mx-auto px-6 py-8 space-y-6">
+      <LocationConsentBar />
       
       {/* Mobile HUD Top Card */}
       <div className="card-kelp space-y-4">
@@ -303,21 +309,30 @@ export const DriverPortal: React.FC = () => {
 
           {/* Passenger Profile Card & Disclosed Passenger Count */}
           <div className="bg-[#012624] border border-[#707777]/40 rounded-[10px] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="eyebrow-label text-[#edfffe]">PASSENGER PROFILE</div>
-              <div className="font-matter font-medium text-sm text-[#ffffff] flex flex-wrap items-center gap-2">
-                <span>{assignedOrder.customerName}</span>
-                <StarRatingBadge rating={assignedOrder.customerRatingAvg ?? 4.9} />
-              </div>
-              <div className="text-[11px] font-mono text-[#bbc7c6]">
-                {assignedOrder.customerTotalTrips ?? 24} rides • Fare: R{assignedOrder.totalZar} •{' '}
-                <span className={assignedOrder.paidToDriverAccount ? 'text-[#cbfffc]' : 'text-[#fde9ff]'}>
-                  {assignedOrder.paidToDriverAccount ? 'Paid to Your Account ✓' : 'Awaiting In-App Payment'}
-                </span>
-              </div>
-              <div className="text-[10px] font-mono text-[#edfffe]">
-                Gender: {(assignedOrder.passengerGender || 'female').toUpperCase()}
-                {assignedOrder.hasMaleCompanion ? ' • With Male Companion' : ''}
+            <div className="flex items-center gap-3">
+              {passengerProfile.avatar && (
+                <img
+                  src={passengerProfile.avatar}
+                  alt={assignedOrder.customerName}
+                  className="w-12 h-12 rounded-[8px] object-cover border border-[#fde9ff]/70 flex-shrink-0"
+                />
+              )}
+              <div className="space-y-1">
+                <div className="eyebrow-label text-[#edfffe]">PASSENGER PROFILE</div>
+                <div className="font-matter font-medium text-sm text-[#ffffff] flex flex-wrap items-center gap-2">
+                  <span>{assignedOrder.customerName}</span>
+                  <StarRatingBadge rating={assignedOrder.customerRatingAvg ?? 4.9} />
+                </div>
+                <div className="text-[11px] font-mono text-[#bbc7c6]">
+                  {assignedOrder.customerTotalTrips ?? 24} rides • Fare: R{assignedOrder.totalZar} •{' '}
+                  <span className={assignedOrder.paidToDriverAccount ? 'text-[#cbfffc]' : 'text-[#fde9ff]'}>
+                    {assignedOrder.paidToDriverAccount ? 'Paid to Your Account ✓' : 'Awaiting In-App Payment'}
+                  </span>
+                </div>
+                <div className="text-[10px] font-mono text-[#edfffe]">
+                  Gender: {(assignedOrder.passengerGender || 'female').toUpperCase()}
+                  {assignedOrder.hasMaleCompanion ? ' • With Male Companion' : ''}
+                </div>
               </div>
             </div>
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] bg-[#011d1c] border border-[#00827c] text-xs font-mono text-[#cbfffc] self-start sm:self-center">
@@ -329,6 +344,22 @@ export const DriverPortal: React.FC = () => {
               </span>
             </div>
           </div>
+
+          {/* Passenger Safety Reviews Stream */}
+          <SafetyReviewStream
+            title="Passenger Safety Review Stream"
+            reviews={passengerProfile.reviews}
+            canPost={true}
+            onPostReview={(rating, comment) =>
+              addProfileReview('passenger', passengerProfile.id, {
+                reviewerName: driver.name,
+                reviewerRole: 'driver',
+                rating,
+                comment,
+                trackingNumber: assignedOrder.trackingNumber,
+              })
+            }
+          />
 
           {/* Women-Only Policy Controls (Reject Male / Male Companion or Name Custom Price) */}
           {driver.gender === 'female' &&
@@ -666,7 +697,7 @@ export const DriverPortal: React.FC = () => {
           </div>
         </div>
 
-        <BloemfonteinMap height="240px" activeOrder={assignedOrder} interactive={false} />
+        <BloemfonteinMap height="240px" activeOrder={assignedOrder} userLocation={userLocation} interactive={false} />
       </div>
 
       {assignedOrder && (

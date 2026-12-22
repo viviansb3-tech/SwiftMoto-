@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 
 export const HomePage: React.FC = () => {
-  const { setCurrentTab, setSelectedTrackingId, drivers } = useApp();
+  const { setCurrentTab, setSelectedTrackingId, drivers, userLocation } = useApp();
   const [trackingInput, setTrackingInput] = useState('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [coverageSearch, setCoverageSearch] = useState('');
@@ -299,7 +299,7 @@ export const HomePage: React.FC = () => {
               </span>
             </div>
 
-            <BloemfonteinMap height="400px" drivers={drivers} />
+            <BloemfonteinMap height="400px" drivers={drivers} userLocation={userLocation} />
           </div>
 
         </div>

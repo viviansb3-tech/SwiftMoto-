@@ -30,18 +30,41 @@ export type Role = 'guest' | 'customer' | 'driver' | 'business' | 'management';
 export type Gender = 'female' | 'male' | 'other';
 export type CarComfortTier = 'standard' | 'comfort' | 'top_rated';
 
+export interface ProfileReview {
+  id: string;
+  reviewerName: string;
+  reviewerRole: 'driver' | 'passenger';
+  rating: number;
+  comment: string;
+  timestamp: string;
+  trackingNumber?: string;
+}
+
+export interface LiveGeoState {
+  lat: number;
+  lng: number;
+  speedKmh: number;
+  accuracyMeters?: number;
+  source: 'gps' | 'ip';
+  permission: 'prompt' | 'allowed' | 'denied';
+  city?: string;
+  updatedAt: string;
+}
+
 export interface PassengerProfile {
   id: string;
   name: string;
   email: string;
   phone: string;
   gender: Gender;
+  avatar?: string;
   rating: number;
   totalRides: number;
   referralCode: string;
   referredByCode?: string;
   rewardPoints: number;
   walletBalanceZar: number;
+  reviews?: ProfileReview[];
 }
 
 export interface BloemSuburb {
@@ -188,6 +211,8 @@ export interface Driver {
   accountBalanceZar?: number;
   referralCode?: string;
   midPickupCancelCount?: number;
+  speedKmh?: number;
+  reviews?: ProfileReview[];
 }
 
 export interface BusinessPartner {

@@ -43,6 +43,7 @@ export const SignInPage: React.FC = () => {
   const [paxPassword, setPaxPassword] = useState('Password123!');
   const [paxPhone, setPaxPhone] = useState(passengerProfile.phone || '+27 84 555 1920');
   const [paxGender, setPaxGender] = useState<Gender>(passengerProfile.gender || 'female');
+  const [paxAvatar, setPaxAvatar] = useState(passengerProfile.avatar || AVATAR_PRESETS[0]);
   const [paxPromo, setPaxPromo] = useState(passengerProfile.referredByCode || '');
 
   // Driver Setup State
@@ -143,6 +144,7 @@ export const SignInPage: React.FC = () => {
       email: paxEmail,
       phone: paxPhone,
       gender: paxGender,
+      avatar: paxAvatar,
       referralCodeInput: paxPromo,
     });
     setCurrentTab('portal-customer');
@@ -368,6 +370,24 @@ export const SignInPage: React.FC = () => {
                 placeholder="e.g. SWIFT-VIVIAN-101"
                 className="w-full px-3.5 py-2.5 bg-[#012624] border border-[#707777]/40 rounded-[6px] text-xs font-mono text-[#ffffff]"
               />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <label className="block text-xs font-matter text-[#bbc7c6]">Passenger Face Photo (Visible to Drivers for Safety)</label>
+            <div className="flex items-center gap-3">
+              {AVATAR_PRESETS.map((url, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setPaxAvatar(url)}
+                  className={`w-12 h-12 rounded-[8px] overflow-hidden border-2 transition-all ${
+                    paxAvatar === url ? 'border-[#cbfffc] scale-105' : 'border-[#707777]/40 opacity-70'
+                  }`}
+                >
+                  <img src={url} alt={`Passenger avatar ${idx + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
             </div>
           </div>
 

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { ArrowUpRight, Copy, Tag, Wallet } from 'lucide-react';
 import { StarRatingBadge } from '../../components/common/StarRatingBadge';
+import { LocationConsentBar } from '../../components/common/LocationConsentBar';
+import { SafetyReviewStream } from '../../components/common/SafetyReviewStream';
 
 export const CustomerPortal: React.FC = () => {
   const {
@@ -37,13 +39,22 @@ export const CustomerPortal: React.FC = () => {
 
   return (
     <div className="max-w-[1440px] mx-auto px-6 sm:px-10 py-10 space-y-8">
+      <LocationConsentBar />
       
       {/* Profile Header */}
       <div className="card-kelp flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-[6px] bg-[#012624] border border-[#cbfffc] text-[#ffffff] flex items-center justify-center font-matter font-medium text-xl">
-            {passengerProfile.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
-          </div>
+          {passengerProfile.avatar ? (
+            <img
+              src={passengerProfile.avatar}
+              alt={passengerProfile.name}
+              className="w-14 h-14 rounded-[8px] object-cover border border-[#cbfffc]"
+            />
+          ) : (
+            <div className="w-14 h-14 rounded-[6px] bg-[#012624] border border-[#cbfffc] text-[#ffffff] flex items-center justify-center font-matter font-medium text-xl">
+              {passengerProfile.name.split(' ').map(n => n[0]).join('').slice(0, 2).toUpperCase()}
+            </div>
+          )}
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="font-matter font-medium text-2xl text-[#ffffff]">{passengerProfile.name}</h1>
@@ -136,6 +147,12 @@ export const CustomerPortal: React.FC = () => {
           <div className="text-3xl font-matter font-medium text-[#ffffff] tracking-[-0.04em] mt-1">R{passengerProfile.walletBalanceZar}</div>
         </div>
       </div>
+
+      {/* Passenger Safety Reviews Stream */}
+      <SafetyReviewStream
+        title="Your Passenger Safety Review Stream (Visible to Drivers)"
+        reviews={passengerProfile.reviews}
+      />
 
       {/* Sub Tabs */}
       <div className="flex gap-2 border-b border-[#707777]/30 pb-2">

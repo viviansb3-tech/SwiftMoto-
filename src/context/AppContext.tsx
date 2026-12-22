@@ -12,17 +12,21 @@ import {
   PaymentMethod,
   Gender,
   CarComfortTier,
-  PassengerProfile
+  PassengerProfile,
+  LiveGeoState,
+  ProfileReview
 } from '../types';
-import { 
+import {
   INITIAL_DRIVERS, 
   INITIAL_ORDERS, 
   INITIAL_BUSINESS_PARTNERS, 
   INITIAL_TICKETS,
   BLOEM_SUBURBS,
+  BLOEMFONTEIN_CENTER,
   calculateDeliveryQuote,
   calculateTaxiFare
 } from '../data/bloemfonteinData';
+import { fetchIpLocation } from '../utils/geoLocation';
 import {
   EncryptedCallSession,
   CallRole,
@@ -117,8 +121,17 @@ interface AppContextType {
     email: string;
     phone: string;
     gender: Gender;
+    avatar?: string;
     referralCodeInput?: string;
   }) => PassengerProfile;
+  addProfileReview: (
+    targetRole: 'driver' | 'passenger',
+    targetId: string,
+    review: Omit<ProfileReview, 'id' | 'timestamp'>
+  ) => void;
+  userLocation: LiveGeoState;
+  allowLiveLocation: () => void;
+  denyLiveLocation: () => void;
   setupDriverProfile: (input: {
     name: string;
     email: string;
@@ -242,13 +255,42 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       email: 'lerato.k@gmail.com',
       phone: '+27 84 555 1920',
       gender: 'female',
+      avatar: 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=150&auto=format&fit=crop&q=80',
       rating: 4.9,
       totalRides: 24,
       referralCode: 'SWIFT-LERATO-20',
       rewardPoints: 480,
       walletBalanceZar: 1250,
+      reviews: [
+        {
+          id: 'pax-rev-1',
+          reviewerName: 'Vivian Khumalo',
+          reviewerRole: 'driver',
+          rating: 5,
+          comment: 'Friendly, punctual at pickup, and verified OTP immediately.',
+          timestamp: '1 day ago',
+        },
+        {
+          id: 'pax-rev-2',
+          reviewerName: 'Sipho Van Der Merwe',
+          reviewerRole: 'driver',
+          rating: 5,
+          comment: 'Respectful passenger, clear directions.',
+          timestamp: '3 days ago',
+        },
+      ],
     };
   });
+  const [userLocation, setUserLocation] = useState<LiveGeoState>({
+    lat: BLOEMFONTEIN_CENTER.lat,
+    lng: BLOEMFONTEIN_CENTER.lng,
+    speedKmh: 0,
+    source: 'ip',
+    permission: 'prompt',
+    city: 'Detecting via IP...',
+    updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  });
+  const geoWatchIdRef = useRef<number | null>(null);
   const [businessPartners, setBusinessPartners] = useState<BusinessPartner[]>(INITIAL_BUSINESS_PARTNERS);
   const [currentBusinessId, setCurrentBusinessId] = useState<string>('bp-1');
   const [tickets, setTickets] = useState<SupportTicket[]>(INITIAL_TICKETS);
@@ -278,6 +320,102 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     localStorage.setItem('swiftmoto_passenger_profile', JSON.stringify(passengerProfile));
   }, [passengerProfile]);
+
+  // Resolve approximate IP location on mount (before or without GPS permission)
+  useEffect(() => {
+    let mounted = true;
+    fetchIpLocation().then((ipLoc) => {
+      if (!mounted) return;
+      setUserLocation((prev) =>
+        prev.source === 'gps' && prev.permission === 'allowed'
+          ? prev
+          : {
+              lat: ipLoc.lat,
+              lng: ipLoc.lng,
+              speedKmh: 0,
+              source: 'ip',
+              permission: prev.permission,
+              city: ipLoc.city,
+              updatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            }
+      );
+    });
+    return () => {
+      mounted = false;
+      if (geoWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+        navigator.geolocation.clearWatch(geoWatchIdRef.current);
+      }
+    };
+  }, []);
+
+  const allowLiveLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      showToast('Device GPS is unavailable on this browser; keeping IP pinpoint.', 'warning', {
+        title: 'SwiftMoto Location',
+      });
+      return;
+    }
+
+    if (geoWatchIdRef.current !== null) {
+      navigator.geolocation.clearWatch(geoWatchIdRef.current);
+    }
+
+    geoWatchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        const speedKmh =
+          typeof pos.coords.speed === 'number' && pos.coords.speed >= 0
+            ? Math.round(pos.coords.speed * 3.6)
+            : currentRole === 'driver'
+              ? 36
+              : 0;
+        const updatedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        setUserLocation({
+          lat,
+          lng,
+          speedKmh,
+          accuracyMeters: Math.round(pos.coords.accuracy || 15),
+          source: 'gps',
+          permission: 'allowed',
+          city: 'Live Device GPS',
+          updatedAt,
+        });
+
+        if (currentRole === 'driver') {
+          updateDriverLocation(currentDriverId, lat, lng);
+          setDrivers((prev) =>
+            prev.map((d) => (d.id === currentDriverId ? { ...d, speedKmh: speedKmh || d.speedKmh } : d))
+          );
+        } else if (selectedTrackingId) {
+          updatePassengerLocation(selectedTrackingId, lat, lng);
+        }
+      },
+      () => {
+        setUserLocation((prev) => ({ ...prev, permission: 'denied', source: 'ip' }));
+        showToast('Live GPS permission declined. Using IP approximate location.', 'info', {
+          title: 'SwiftMoto Location',
+        });
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+
+    showToast('Live GPS pinpoint enabled and moving with your device.', 'success', {
+      title: 'SwiftMoto Location',
+    });
+  };
+
+  const denyLiveLocation = () => {
+    if (geoWatchIdRef.current !== null && typeof navigator !== 'undefined' && navigator.geolocation) {
+      navigator.geolocation.clearWatch(geoWatchIdRef.current);
+      geoWatchIdRef.current = null;
+    }
+    setUserLocation((prev) => ({ ...prev, permission: 'denied', source: 'ip', speedKmh: 0 }));
+    showToast('Live GPS disabled. Using IP-based approximate pinpoint only.', 'info', {
+      title: 'SwiftMoto Location',
+    });
+  };
 
   // Capture ?ref=CODE from referral links on initial load
   useEffect(() => {
@@ -1202,6 +1340,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     email: string;
     phone: string;
     gender: Gender;
+    avatar?: string;
     referralCodeInput?: string;
   }): PassengerProfile => {
     const first = input.name.trim().split(' ')[0].toUpperCase().replace(/[^A-Z0-9]/g, '') || 'RIDER';
@@ -1214,12 +1353,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       email: input.email.trim(),
       phone: input.phone.trim(),
       gender: input.gender,
+      avatar: input.avatar || 'https://images.unsplash.com/photo-1531123897727-8f129e1688ce?w=150&auto=format&fit=crop&q=80',
       rating: 5.0,
       totalRides: 0,
       referralCode: code,
       referredByCode: ref || undefined,
       rewardPoints: bonus,
       walletBalanceZar: 1000,
+      reviews: [],
     };
     setPassengerProfile(profile);
     if (ref) {
@@ -1486,6 +1627,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   };
 
+  const addProfileReview = (
+    targetRole: 'driver' | 'passenger',
+    targetId: string,
+    review: Omit<ProfileReview, 'id' | 'timestamp'>
+  ) => {
+    const newReview: ProfileReview = {
+      ...review,
+      id: `rev-${Math.random().toString(36).substring(2, 8)}`,
+      timestamp: 'Just now',
+    };
+
+    if (targetRole === 'driver') {
+      setDrivers((prev) =>
+        prev.map((d) => {
+          if (d.id !== targetId) return d;
+          const nextReviews = [newReview, ...(d.reviews || [])];
+          const avg = Number(
+            (nextReviews.reduce((s, r) => s + r.rating, 0) / nextReviews.length).toFixed(2)
+          );
+          return { ...d, reviews: nextReviews, rating: avg };
+        })
+      );
+    } else {
+      setPassengerProfile((prev) => {
+        const nextReviews = [newReview, ...(prev.reviews || [])];
+        const avg = Number(
+          (nextReviews.reduce((s, r) => s + r.rating, 0) / nextReviews.length).toFixed(2)
+        );
+        return { ...prev, reviews: nextReviews, rating: avg };
+      });
+    }
+
+    showToast('Safety review published to live stream.', 'success', { title: 'SwiftMoto Safety' });
+  };
+
   const completeDriverInspection = (driverId: string) => {
     setDrivers(prev => prev.map(d => {
       if (d.id === driverId) {
@@ -1641,6 +1817,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         submitCustomerRatingByDriver,
         passengerProfile,
         setupPassengerProfile,
+        addProfileReview,
+        userLocation,
+        allowLiveLocation,
+        denyLiveLocation,
         setupDriverProfile,
         toggleDriverWomenOnly,
         payDriverInApp,

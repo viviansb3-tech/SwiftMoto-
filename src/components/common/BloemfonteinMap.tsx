@@ -1,11 +1,13 @@
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { BLOEM_SUBURBS, BLOEMFONTEIN_CENTER } from '../../data/bloemfonteinData';
-import { Order, Driver } from '../../types';
+import { Order, Driver, LiveGeoState } from '../../types';
 
 interface BloemfonteinMapProps {
   activeOrder?: Order | null;
   drivers?: Driver[];
+  userLocation?: LiveGeoState;
+  roadRouteCoords?: [number, number][];
   selectedSuburb?: string | null;
   height?: string;
   showAllSuburbs?: boolean;
@@ -15,6 +17,8 @@ interface BloemfonteinMapProps {
 export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
   activeOrder,
   drivers = [],
+  userLocation,
+  roadRouteCoords,
   selectedSuburb,
   height = '450px',
   showAllSuburbs = true,
@@ -137,6 +141,26 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
       dMarker.addTo(layerGroup);
     });
 
+    // 2.5 Signed-in User Pinpoint Marker (IP or Moving Live GPS)
+    if (userLocation) {
+      const isGps = userLocation.source === 'gps' && userLocation.permission === 'allowed';
+      const userPinIcon = L.divIcon({
+        className: 'custom-live-rider',
+        html: `
+          <div class="relative flex items-center justify-center -translate-x-1/2 -translate-y-1/2">
+            <span class="swift-beacon-ring absolute w-10 h-10 rounded-full ${isGps ? 'bg-[#cbfffc]/30 border-[#cbfffc]' : 'bg-[#edfffe]/20 border-[#edfffe]/50'} border"></span>
+            <div class="relative w-4 h-4 rounded-full ${isGps ? 'bg-[#cbfffc]' : 'bg-[#fde9ff]'} border-2 border-[#012624]"></div>
+            <div class="absolute -bottom-5 bg-[#011d1c] border border-[#00827c] text-[#edfffe] text-[9px] px-1.5 py-0.5 rounded-[4px] font-mono whitespace-nowrap">
+              YOU • ${isGps ? 'GPS' : 'IP'}
+            </div>
+          </div>
+        `,
+        iconSize: [0, 0],
+        iconAnchor: [0, 0]
+      });
+      L.marker([userLocation.lat, userLocation.lng], { icon: userPinIcon }).addTo(layerGroup);
+    }
+
     // 3. Active Order Route
     if (activeOrder) {
       const pickupSub = BLOEM_SUBURBS.find(s => s.name.toLowerCase() === activeOrder.pickupSuburb.toLowerCase()) || BLOEM_SUBURBS[0];
@@ -232,17 +256,20 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
         `);
         liveMarker.addTo(layerGroup);
 
-        const routePoints: [number, number][] = [
-          [pickupSub.lat, pickupSub.lng],
-          [activeOrder.currentLocation.lat, activeOrder.currentLocation.lng],
-          [deliverySub.lat, deliverySub.lng]
-        ];
+        const routePoints: [number, number][] =
+          roadRouteCoords && roadRouteCoords.length >= 2
+            ? roadRouteCoords
+            : [
+                [pickupSub.lat, pickupSub.lng],
+                [activeOrder.currentLocation.lat, activeOrder.currentLocation.lng],
+                [deliverySub.lat, deliverySub.lng]
+              ];
 
         const polyline = L.polyline(routePoints, {
           color: '#cbfffc',
-          weight: 3,
+          weight: 3.5,
           opacity: 0.9,
-          dashArray: '6, 8',
+          dashArray: roadRouteCoords && roadRouteCoords.length > 2 ? undefined : '6, 8',
           lineCap: 'round'
         });
         polyline.addTo(layerGroup);
@@ -259,7 +286,7 @@ export const BloemfonteinMap: React.FC<BloemfonteinMapProps> = ({
         map.setView([sub.lat, sub.lng], 14, { animate: true });
       }
     }
-  }, [activeOrder, drivers, selectedSuburb, showAllSuburbs, interactive]);
+  }, [activeOrder, drivers, userLocation, roadRouteCoords, selectedSuburb, showAllSuburbs, interactive]);
 
   useEffect(() => {
     const handleResize = () => {

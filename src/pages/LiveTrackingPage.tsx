@@ -2,6 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { BloemfonteinMap } from '../components/common/BloemfonteinMap';
 import { StarRatingBadge } from '../components/common/StarRatingBadge';
+import { LocationConsentBar } from '../components/common/LocationConsentBar';
+import { SafetyReviewStream } from '../components/common/SafetyReviewStream';
+import { fetchRoadRoute, estimateEtaFromSpeed } from '../utils/geoLocation';
+import { resolveSuburbCoordinates } from '../utils/navigation';
 import { 
   Search, 
   Phone, 
@@ -31,6 +35,9 @@ export const LiveTrackingPage: React.FC = () => {
     flagDriverActivity,
     payDriverInApp,
     updatePassengerLocation,
+    passengerProfile,
+    addProfileReview,
+    userLocation,
     showToast
   } = useApp();
   const [searchInput, setSearchInput] = useState(selectedTrackingId || '');
@@ -42,6 +49,12 @@ export const LiveTrackingPage: React.FC = () => {
   const [passengerReply, setPassengerReply] = useState('');
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [paxGpsActive, setPaxGpsActive] = useState(false);
+  const [roadStats, setRoadStats] = useState<{
+    roadDistanceKm: number;
+    speedKmh: number;
+    etaMins: number;
+    coords: [number, number][];
+  } | null>(null);
 
   const currentOrder = orders.find(
     o => o.trackingNumber.toLowerCase() === (selectedTrackingId || '').toLowerCase() ||
@@ -49,6 +62,32 @@ export const LiveTrackingPage: React.FC = () => {
   ) || orders[0];
 
   const assignedDriver = drivers.find(d => d.id === currentOrder?.assignedDriverId);
+
+  // Compute OSRM road route, distance & speed-based ETA
+  useEffect(() => {
+    if (!currentOrder) return;
+    const driverLoc = currentOrder.currentLocation || assignedDriver?.currentLocation;
+    if (!driverLoc) return;
+    const destCoords = resolveSuburbCoordinates(
+      currentOrder.status === 'assigned' || currentOrder.status === 'rider_en_route_pickup'
+        ? currentOrder.pickupSuburb
+        : currentOrder.deliverySuburb
+    );
+    const driverSpeed = assignedDriver?.speedKmh || 38;
+    let active = true;
+    fetchRoadRoute(driverLoc, destCoords).then((route) => {
+      if (!active) return;
+      setRoadStats({
+        roadDistanceKm: route.roadDistanceKm,
+        speedKmh: driverSpeed,
+        etaMins: estimateEtaFromSpeed(route.roadDistanceKm, driverSpeed),
+        coords: route.coordinates,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [currentOrder?.id, currentOrder?.status, assignedDriver?.speedKmh]);
 
   useEffect(() => {
     if (!currentOrder?.communicationDeadlineAt || currentOrder.status === 'cancelled' || currentOrder.status === 'delivered') {
@@ -129,7 +168,8 @@ export const LiveTrackingPage: React.FC = () => {
   const currentStatusIdx = currentOrder ? getStatusIndex(currentOrder.status) : 0;
 
   return (
-    <div className="max-w-[1440px] mx-auto px-6 sm:px-10 py-10 space-y-8">
+    <div className="max-w-[1440px] mx-auto px-6 sm:px-10 py-10 space-y-6">
+      <LocationConsentBar />
       
       {/* Search Header Bar */}
       <div className="card-kelp p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -206,8 +246,13 @@ export const LiveTrackingPage: React.FC = () => {
                   <div className="text-4xl font-matter font-medium text-[#fde9ff] tracking-[-0.04em]">
                     {currentOrder.status === 'delivered' 
                       ? 'Delivered' 
-                      : `~${currentOrder.etaMinutes} mins`}
+                      : `~${roadStats?.etaMins ?? currentOrder.etaMinutes} mins`}
                   </div>
+                  {roadStats && currentOrder.status !== 'delivered' && (
+                    <div className="text-[11px] font-mono text-[#cbfffc] mt-1">
+                      {roadStats.roadDistanceKm} km road • {roadStats.speedKmh} km/h driver speed
+                    </div>
+                  )}
                 </div>
 
                 <span className="px-3 py-1 rounded-[6px] text-[10px] font-matter uppercase tracking-[0.12em] bg-[#012624] border border-[#00827c] text-[#cbfffc]">
@@ -342,6 +387,24 @@ export const LiveTrackingPage: React.FC = () => {
                 <div className="p-3.5 rounded-[10px] bg-rose-950/50 border border-rose-700 text-xs font-matter text-[#fde9ff]">
                   {currentOrder.cancellationReason}
                 </div>
+              )}
+
+              {/* Driver Safety Reviews Stream */}
+              {assignedDriver && (
+                <SafetyReviewStream
+                  title={`${assignedDriver.name} Safety Review Stream`}
+                  reviews={assignedDriver.reviews}
+                  canPost={true}
+                  onPostReview={(rating, comment) =>
+                    addProfileReview('driver', assignedDriver.id, {
+                      reviewerName: passengerProfile.name,
+                      reviewerRole: 'passenger',
+                      rating,
+                      comment,
+                      trackingNumber: currentOrder.trackingNumber,
+                    })
+                  }
+                />
               )}
 
               {/* Pickup OTP & Passenger Count */}
@@ -588,7 +651,12 @@ export const LiveTrackingPage: React.FC = () => {
               <div className="eyebrow-label text-[#edfffe]">GEOSPATIAL RADAR</div>
               <span className="text-[10px] font-mono text-[#cbfffc]">BLOEMFONTEIN CORRIDOR</span>
             </div>
-            <BloemfonteinMap height="540px" activeOrder={currentOrder} />
+            <BloemfonteinMap
+              height="540px"
+              activeOrder={currentOrder}
+              userLocation={userLocation}
+              roadRouteCoords={roadStats?.coords}
+            />
           </div>
 
         </div>

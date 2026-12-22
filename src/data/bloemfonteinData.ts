@@ -150,7 +150,26 @@ export const INITIAL_DRIVERS: Driver[] = [
     batteryLevel: 94,
     accountStatus: 'active',
     flagReports: [],
-    declineCount: 0
+    declineCount: 0,
+    speedKmh: 42,
+    reviews: [
+      {
+        id: 'rev-101',
+        reviewerName: 'Thandiwe N.',
+        reviewerRole: 'passenger',
+        rating: 5,
+        comment: 'Very safe, spotless Corolla Cross and smooth driving.',
+        timestamp: '2 hours ago',
+      },
+      {
+        id: 'rev-102',
+        reviewerName: 'Palesa M.',
+        reviewerRole: 'passenger',
+        rating: 5,
+        comment: 'Loved the Women-Only option, arrived right on time.',
+        timestamp: 'Yesterday',
+      },
+    ],
   },
   {
     id: 'drv-102',
@@ -179,7 +198,18 @@ export const INITIAL_DRIVERS: Driver[] = [
     batteryLevel: 88,
     accountStatus: 'active',
     flagReports: [],
-    declineCount: 0
+    declineCount: 0,
+    speedKmh: 38,
+    reviews: [
+      {
+        id: 'rev-103',
+        reviewerName: 'Johan B.',
+        reviewerRole: 'passenger',
+        rating: 5,
+        comment: 'Polite driver, comfortable AC cabin.',
+        timestamp: '3 hours ago',
+      },
+    ],
   },
   {
     id: 'drv-103',
